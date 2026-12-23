@@ -25,7 +25,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -38,7 +38,7 @@ public final class ExchangeWindow extends AbstractWindowTownHall
 
     private static final String PAGE = "colonyautopilot_exchange.xml";
 
-    private static final ResourceLocation BOOKMARK = ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "gui/townhall_exchange_tab.xml");
+    private static final Identifier BOOKMARK = Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "gui/townhall_exchange_tab.xml");
     private static final String ID = "exchange";
 
     private static final String[][] BOOKMARKS = {{"actions", "actionsExt"}, {"infopage", "infoExt"}, {"permissions", "permissionsExt"},
@@ -75,10 +75,10 @@ public final class ExchangeWindow extends AbstractWindowTownHall
         balance = findPaneOfTypeByID("balance", Text.class);
         trade = findPaneOfTypeByID("trade", ButtonImage.class);
 
-        registerButton("trade", () -> PacketDistributor.sendToServer(new OpenExchange(colony)));
+        registerButton("trade", () -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new OpenExchange(colony)));
         roads = findPaneOfTypeByID("relayroads", ButtonImage.class);
 
-        registerButton("relayroads", () -> PacketDistributor.sendToServer(new RelayRoads(colony)));
+        registerButton("relayroads", () -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new RelayRoads(colony)));
         roadsTip = PaneBuilders.tooltipBuilder().hoverPane(roads).build();
         settings = findPaneOfTypeByID("autopilotsettings", ButtonImage.class);
         registerButton("autopilotsettings", () -> new AutopilotWindow(colonyView, townHall).open());
@@ -89,7 +89,7 @@ public final class ExchangeWindow extends AbstractWindowTownHall
         ledgerList.setDataProvider(provider(ledgerRows));
 
         ClientSettingsCache.present(viewer);
-        PacketDistributor.sendToServer(new OpenSettings(colony));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new OpenSettings(colony));
     }
 
     @Override
@@ -209,9 +209,9 @@ public final class ExchangeWindow extends AbstractWindowTownHall
 
         if (fresh.progression() && !fresh.goal().isEmpty() && fresh.goalStocked() < fresh.goalPrice())
         {
-            final ResourceLocation good = fresh.goalGood().isEmpty() ? null : ResourceLocation.tryParse(fresh.goalGood());
+            final Identifier good = fresh.goalGood().isEmpty() ? null : Identifier.tryParse(fresh.goalGood());
             final Component goodName = good == null ? Component.literal("?")
-                                         : new ItemStack(BuiltInRegistries.ITEM.get(good)).getHoverName();
+                                         : new ItemStack(BuiltInRegistries.ITEM.getValue(good)).getHoverName();
             addLine(summaryRows, Component.translatable("colonyautopilot.gui.goal.stocked", bucksText(fresh.goalStocked(), Math.max(1, fresh.perBuck())),
               goodName, fresh.goalWhere()).withStyle(ChatFormatting.DARK_GREEN));
         }

@@ -33,7 +33,7 @@ public abstract class ThreatTableMixin
     private void colonyautopilot$noCallsAboutTheIgnored(final LivingEntity attacker, final int threat, final CallbackInfo ci)
     {
         if (owner instanceof AbstractEntityCitizen && attacker != owner.getLastHurtByMob()
-              && attacker.getType().is(ColonyAutopilot.GUARDS_IGNORE))
+              && attacker.is(ColonyAutopilot.GUARDS_IGNORE))
         {
             ci.cancel();
         }
@@ -47,7 +47,7 @@ public abstract class ThreatTableMixin
             return;
         }
         final LivingEntity attacker = owner.getLastHurtByMob();
-        if (threatList.removeIf(entry -> entry.getEntity() != attacker && entry.getEntity().getType().is(ColonyAutopilot.GUARDS_IGNORE)))
+        if (threatList.removeIf(entry -> entry.getEntity() != attacker && entry.getEntity().is(ColonyAutopilot.GUARDS_IGNORE)))
         {
             currentTargetIndex = 0;
         }

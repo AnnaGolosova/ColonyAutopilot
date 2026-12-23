@@ -19,7 +19,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -49,7 +49,7 @@ public final class SettingsPayloads
 
     public record OpenSettings(ColonyId colony) implements CustomPacketPayload
     {
-        public static final Type<OpenSettings> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "open_settings"));
+        public static final Type<OpenSettings> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "open_settings"));
         public static final StreamCodec<RegistryFriendlyByteBuf, OpenSettings> CODEC =
           StreamCodec.composite(ColonyId.STREAM_CODEC, OpenSettings::colony, OpenSettings::new);
 
@@ -62,7 +62,7 @@ public final class SettingsPayloads
 
     public record ChangeSetting(ColonyId colony, String path, String text, boolean reset) implements CustomPacketPayload
     {
-        public static final Type<ChangeSetting> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "change_setting"));
+        public static final Type<ChangeSetting> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "change_setting"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ChangeSetting> CODEC = StreamCodec.of(
           (buf, msg) -> {
               ColonyId.STREAM_CODEC.encode(buf, msg.colony());
@@ -116,7 +116,7 @@ public final class SettingsPayloads
                                    String saving, long savingBucks, long savedBucks, int perBuck, long[] ledger, String goal, long goalPrice,
                                    long goalStocked, String goalGood, String goalWhere, String roads) implements CustomPacketPayload
     {
-        public static final Type<SettingsSnapshot> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "settings_snapshot"));
+        public static final Type<SettingsSnapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "settings_snapshot"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SettingsSnapshot> CODEC = StreamCodec.of(
           (buf, msg) -> {
               ColonyId.STREAM_CODEC.encode(buf, msg.colony());
@@ -200,7 +200,7 @@ public final class SettingsPayloads
         registrar.playToServer(ChangeSetting.TYPE, ChangeSetting.CODEC, SettingsPayloads::onChange);
         registrar.playToClient(SettingsSnapshot.TYPE, SettingsSnapshot.CODEC, (payload, context) -> context.enqueueWork(() -> {
 
-            if (FMLEnvironment.dist.isClient())
+            if (FMLEnvironment.getDist().isClient())
             {
                 ClientSettingsCache.onSnapshot(payload);
             }
@@ -263,11 +263,11 @@ public final class SettingsPayloads
             {
                 if (payload.reset())
                 {
-                    ColonySettings.reset(colony, key, player.getGameProfile().getName());
+                    ColonySettings.reset(colony, key, player.getGameProfile().name());
                 }
                 else
                 {
-                    final String refused = ColonySettings.set(colony, key, payload.text(), player.getGameProfile().getName(), true);
+                    final String refused = ColonySettings.set(colony, key, payload.text(), player.getGameProfile().name(), true);
                     if (refused != null)
                     {
                         player.sendSystemMessage(Component.literal(payload.path() + ": " + refused).withStyle(ChatFormatting.RED));
@@ -280,7 +280,7 @@ public final class SettingsPayloads
 
     static IColony resolve(final ColonyId id, final ServerPlayer player)
     {
-        final ServerLevel level = player.getServer() == null ? null : player.getServer().getLevel(id.dimension());
+        final ServerLevel level = player.level().getServer() == null ? null : player.level().getServer().getLevel(id.dimension());
         return level == null ? null : IColonyManager.getInstance().getColonyByWorld(id.id(), level);
     }
 
@@ -296,7 +296,7 @@ public final class SettingsPayloads
 
     public static boolean mayAdminister(final ServerPlayer player)
     {
-        return player.hasPermissions(2) || (player.getServer() != null && player.getServer().isSingleplayerOwner(player.getGameProfile()));
+        return player.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(net.minecraft.server.permissions.PermissionLevel.byId(2))) || (player.level().getServer() != null && player.level().getServer().isSingleplayerOwner(player.nameAndId()));
     }
 
     private static boolean onPage(final ColonySettings.Key key)

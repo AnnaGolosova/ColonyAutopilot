@@ -794,7 +794,7 @@ public final class SiteSelector
     {
         int y = from;
         final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
-        while (y > level.getMinBuildHeight() + 1 && notGround(level.getBlockState(probe.set(x, y - 1, z))))
+        while (y > level.getMinY() + 1 && notGround(level.getBlockState(probe.set(x, y - 1, z))))
         {
             y--;
         }
@@ -842,7 +842,7 @@ public final class SiteSelector
     {
         int y = surfaceTop - 1;
         int roof = 0;
-        while (y > level.getMinBuildHeight() && roof < SKY_PROBE_DEPTH && probeSolid(level, x, y, z, pos))
+        while (y > level.getMinY() && roof < SKY_PROBE_DEPTH && probeSolid(level, x, y, z, pos))
         {
             roof++;
             y--;
@@ -852,7 +852,7 @@ public final class SiteSelector
             return true;
         }
         int gap = 0;
-        while (y > level.getMinBuildHeight() && gap <= SKY_PROBE_DEPTH && !probeSolid(level, x, y, z, pos))
+        while (y > level.getMinY() && gap <= SKY_PROBE_DEPTH && !probeSolid(level, x, y, z, pos))
         {
             gap++;
             y--;
@@ -862,7 +862,7 @@ public final class SiteSelector
             return false;
         }
         int floor = 0;
-        while (y > level.getMinBuildHeight() && floor < SKY_PROBE_DEPTH && probeSolid(level, x, y, z, pos))
+        while (y > level.getMinY() && floor < SKY_PROBE_DEPTH && probeSolid(level, x, y, z, pos))
         {
             floor++;
             y--;
@@ -1344,7 +1344,7 @@ public final class SiteSelector
 
     private static boolean ownChunk(final ServerLevel level, final IColony colony, final int chunkX, final int chunkZ, final Long2ObjectMap<Boolean> claimed)
     {
-        final long chunk = ChunkPos.asLong(chunkX, chunkZ);
+        final long chunk = ChunkPos.pack(chunkX, chunkZ);
         Boolean ours = claimed.get(chunk);
         if (ours == null)
         {
@@ -1430,7 +1430,7 @@ public final class SiteSelector
 
     private static void noteFrontier(final ServerLevel level, final int cx, final int cz, final Set<Long> ring)
     {
-        if (ring.size() >= ChunkKeeper.FRONTIER_MAX_CHUNKS || ring.contains(ChunkPos.asLong(cx, cz)))
+        if (ring.size() >= ChunkKeeper.FRONTIER_MAX_CHUNKS || ring.contains(ChunkPos.pack(cx, cz)))
         {
             return;
         }
@@ -1438,7 +1438,7 @@ public final class SiteSelector
         {
             if (WorldUtil.isChunkLoaded(level, cx + d[0], cz + d[1]))
             {
-                ring.add(ChunkPos.asLong(cx, cz));
+                ring.add(ChunkPos.pack(cx, cz));
                 return;
             }
         }

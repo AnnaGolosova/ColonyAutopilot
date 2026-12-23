@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.141'
+    id 'net.neoforged.moddev' version '2.0.151'
     id 'idea'
 }
 
@@ -13,6 +13,12 @@ tasks.named('wrapper', Wrapper).configure {
 version = mod_version
 group = mod_group_id
 
+sourceSets.main.java {
+    // Meadowmark 26.1 port: TaCZ (guns) has no 26.1 build and is not in the pack; its compat is left out.
+    exclude 'com/backwards/colonyautopilot/GunEnchants.java'
+    exclude 'com/backwards/colonyautopilot/mixin/GunEnchantabilityMixin.java'
+}
+
 sourceSets.main.resources {
 
     srcDir('src/generated/resources')
@@ -22,6 +28,8 @@ sourceSets.main.resources {
 }
 
 repositories {
+    // Meadowmark 26.1 port: MineColonies, Structurize, BlockUI and Domum Ornamentum come from the local Maven (meadowmark/26.1.2 forks)
+    mavenLocal()
     maven {
         name = 'LDTTeam Modding'
         url = 'https://ldtteam.jfrog.io/ldtteam/modding/'
@@ -38,16 +46,12 @@ base {
     archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
 
     version = project.neo_version
 
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
 
     runs {
         client {

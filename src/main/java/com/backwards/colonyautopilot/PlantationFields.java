@@ -24,7 +24,7 @@ import com.minecolonies.core.colony.workorders.WorkOrderPlantationField;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 
@@ -778,7 +778,7 @@ final class PlantationFields
 
     private static boolean researched(final IColony colony, final IPlantationModule plant)
     {
-        final ResourceLocation needs = plant == null ? null : plant.getRequiredResearchEffect();
+        final Identifier needs = plant == null ? null : plant.getRequiredResearchEffect();
         return plant != null && (needs == null || colony.getResearchManager().getResearchEffects().getEffectStrength(needs) > 0);
     }
 

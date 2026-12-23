@@ -6,7 +6,7 @@ import com.google.gson.GsonBuilder;
 import com.minecolonies.api.blocks.AbstractBlockHut;
 import com.minecolonies.api.blocks.ModBlocks;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.fml.loading.FMLPaths;
 
@@ -60,7 +60,7 @@ final class GrowthPlanLoader
                     final Block block;
                     try
                     {
-                        block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(step.hut)).orElse(null);
+                        block = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(step.hut)).orElse(null);
                     }
                     catch (final Exception e)
                     {

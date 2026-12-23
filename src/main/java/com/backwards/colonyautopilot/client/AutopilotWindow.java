@@ -28,7 +28,7 @@ import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -42,7 +42,7 @@ import static com.minecolonies.api.util.constant.WindowConstants.*;
 
 public final class AutopilotWindow extends AbstractWindowSkeleton
 {
-    private static final ResourceLocation LAYOUT = ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "gui/autopilot.xml");
+    private static final Identifier LAYOUT = Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "gui/autopilot.xml");
 
     private final ColonyId colony;
     private final String colonyName;
@@ -178,7 +178,7 @@ public final class AutopilotWindow extends AbstractWindowSkeleton
         });
 
         ClientSettingsCache.present(viewer);
-        PacketDistributor.sendToServer(new OpenSettings(colony));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new OpenSettings(colony));
     }
 
     @Override
@@ -189,8 +189,9 @@ public final class AutopilotWindow extends AbstractWindowSkeleton
     }
 
     @Override
-    public boolean onUnhandledKeyTyped(final int ch, final int key)
+    public boolean onUnhandledKeyTyped(final net.minecraft.client.input.KeyEvent event)
     {
+        final int key = event.key();
         if ((key == 257 || key == 335) && Pane.getFocus() instanceof TextField field && "field".equals(field.getID()))
         {
             final int index = settingsList.getListElementIndexByPane(field);
@@ -202,7 +203,7 @@ public final class AutopilotWindow extends AbstractWindowSkeleton
                 return true;
             }
         }
-        return super.onUnhandledKeyTyped(ch, key);
+        return super.onUnhandledKeyTyped(event);
     }
 
     private void onSnapshot(final SettingsSnapshot fresh)
@@ -374,7 +375,7 @@ public final class AutopilotWindow extends AbstractWindowSkeleton
             pending.put(row.path(), text);
         }
         inFlight++;
-        PacketDistributor.sendToServer(new ChangeSetting(colony, row.path(), text, reset));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new ChangeSetting(colony, row.path(), text, reset));
     }
 
     private static String sectionOf(final String path)

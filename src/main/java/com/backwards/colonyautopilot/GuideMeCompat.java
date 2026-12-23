@@ -3,7 +3,7 @@ package com.backwards.colonyautopilot;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
@@ -23,16 +23,16 @@ final class GuideMeCompat
         {
             return ItemStack.EMPTY;
         }
-        final Item item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath(MOD_ID, "guide")).orElse(null);
+        final Item item = BuiltInRegistries.ITEM.getOptional(Identifier.fromNamespaceAndPath(MOD_ID, "guide")).orElse(null);
         final DataComponentType<?> guideId =
-          BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(ResourceLocation.fromNamespaceAndPath(MOD_ID, "guide_id")).orElse(null);
+          BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(Identifier.fromNamespaceAndPath(MOD_ID, "guide_id")).orElse(null);
         if (item == null || guideId == null)
         {
             return ItemStack.EMPTY;
         }
         final ItemStack stack = new ItemStack(item);
-        stack.set((DataComponentType<ResourceLocation>) guideId,
-          ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "guide"));
+        stack.set((DataComponentType<Identifier>) guideId,
+          Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "guide"));
         return stack;
     }
 }

@@ -42,9 +42,9 @@ public class ZoneMarkerItem extends Item
     private static final Map<UUID, Pending> PENDING = new ConcurrentHashMap<>();
     private static final long PENDING_EXPIRY_MILLIS = 120_000L;
 
-    private static final DustParticleOptions ZONE_DUST = new DustParticleOptions(new Vector3f(1.0F, 0.8F, 0.1F), 1.0F);
-    private static final DustParticleOptions CORNER_DUST = new DustParticleOptions(new Vector3f(0.2F, 0.9F, 1.0F), 1.3F);
-    private static final DustParticleOptions COLONY_DUST = new DustParticleOptions(new Vector3f(0.95F, 0.3F, 0.25F), 0.85F);
+    private static final DustParticleOptions ZONE_DUST = new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1.0F, 1.0F, 0.8F, 0.1F), 1.0F);
+    private static final DustParticleOptions CORNER_DUST = new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1.0F, 0.2F, 0.9F, 1.0F), 1.3F);
+    private static final DustParticleOptions COLONY_DUST = new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1.0F, 0.95F, 0.3F, 0.25F), 0.85F);
 
     private static final long SHOW_PERIOD_MILLIS = 400L;
     private static final int SHOW_RANGE = 64;
@@ -72,7 +72,7 @@ public class ZoneMarkerItem extends Item
             {
                 continue;
             }
-            final ServerLevel level = player.serverLevel();
+            final ServerLevel level = player.level();
 
             player.connection.suspendFlushing();
             try
@@ -114,7 +114,7 @@ public class ZoneMarkerItem extends Item
                 {
                     for (int y = -2; y <= 12; y++)
                     {
-                        level.sendParticles(player, CORNER_DUST, true,
+                        level.sendParticles(player, CORNER_DUST, true, false,
                           pending.corner().getX() + 0.5, pending.corner().getY() + 0.5 + y, pending.corner().getZ() + 0.5,
                           1, 0, 0, 0, 0);
                     }
@@ -158,7 +158,7 @@ public class ZoneMarkerItem extends Item
             {
                 if (farPillars)
                 {
-                    level.sendParticles(player, dust, true, corner[0], eye + y + 0.5, corner[1], 1, 0, 0, 0, 0);
+                    level.sendParticles(player, dust, true, false, corner[0], eye + y + 0.5, corner[1], 1, 0, 0, 0, 0);
                 }
                 else
                 {
@@ -175,7 +175,7 @@ public class ZoneMarkerItem extends Item
         {
             return;
         }
-        level.sendParticles(player, dust, true, x, y + 0.5, z, 1, 0, 0, 0, 0);
+        level.sendParticles(player, dust, true, false, x, y + 0.5, z, 1, 0, 0, 0, 0);
     }
 
     @Override

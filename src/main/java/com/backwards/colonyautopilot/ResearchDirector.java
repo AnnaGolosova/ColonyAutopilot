@@ -26,7 +26,7 @@ import com.minecolonies.api.util.WorldUtil;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingUniversity;
 import com.minecolonies.core.research.LocalResearch;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -52,7 +52,7 @@ public class ResearchDirector
 {
     private static final int PERIOD_TICKS = 600;
 
-    private record WantedResearch(ResourceLocation branch, ResourceLocation id, int depth, Block unlocks, int tier)
+    private record WantedResearch(Identifier branch, Identifier id, int depth, Block unlocks, int tier)
     {
     }
 
@@ -67,9 +67,9 @@ public class ResearchDirector
 
     private final Map<String, List<WantedResearch>> wantedBySignature = new HashMap<>();
 
-    private final Set<Map.Entry<ColonyId, ResourceLocation>> neverConjuredLogged = new HashSet<>();
+    private final Set<Map.Entry<ColonyId, Identifier>> neverConjuredLogged = new HashSet<>();
 
-    private final Set<ResourceLocation> vetoWarned = new HashSet<>();
+    private final Set<Identifier> vetoWarned = new HashSet<>();
 
     private static String planSignature(final IColony colony)
     {
@@ -179,17 +179,17 @@ public class ResearchDirector
         {
             return;
         }
-        final ResourceLocation barracksEffect = freeBarracks
+        final Identifier barracksEffect = freeBarracks
           ? colony.getResearchManager().getResearchEffectIdFrom(ModBlocks.blockHutBarracks) : null;
-        final ResourceLocation blacksmithEffect = freeBlacksmith
+        final Identifier blacksmithEffect = freeBlacksmith
           ? colony.getResearchManager().getResearchEffectIdFrom(ModBlocks.blockHutBlacksmith) : null;
         final ILocalResearchTree local = colony.getResearchManager().getResearchTree();
         final IGlobalResearchTree tree = IGlobalResearchTree.getInstance();
 
-        final Map<ResourceLocation, ResourceLocation> listedCapstone = new HashMap<>();
+        final Map<Identifier, Identifier> listedCapstone = new HashMap<>();
         for (final String entry : AutopilotConfig.RESEARCH_CAPSTONES.get().split(","))
         {
-            final ResourceLocation listed = ResourceLocation.tryParse(entry.trim());
+            final Identifier listed = Identifier.tryParse(entry.trim());
             final IGlobalResearch capstone = listed == null ? null : tree.getResearch(listed);
             if (capstone != null && capstone.getDepth() >= ResearchConstants.MAX_DEPTH)
             {
@@ -199,13 +199,13 @@ public class ResearchDirector
         int granted = 0;
 
         final Set<String> grantedFor = new LinkedHashSet<>();
-        for (final ResourceLocation branch : tree.getBranches())
+        for (final Identifier branch : tree.getBranches())
         {
-            final Deque<ResourceLocation> queue = new ArrayDeque<>(tree.getPrimaryResearch(branch));
-            final Set<ResourceLocation> visited = new HashSet<>();
+            final Deque<Identifier> queue = new ArrayDeque<>(tree.getPrimaryResearch(branch));
+            final Set<Identifier> visited = new HashSet<>();
             while (!queue.isEmpty())
             {
-                final ResourceLocation id = queue.poll();
+                final Identifier id = queue.poll();
                 if (!visited.add(id))
                 {
                     continue;
@@ -357,7 +357,7 @@ public class ResearchDirector
         final ColonyGrounds.Reserve reserve = ColonyGrounds.get(level).reserve(colony.getID());
         if (reserve != null)
         {
-            final ResourceLocation reserved = ResourceLocation.tryParse(reserve.id());
+            final Identifier reserved = Identifier.tryParse(reserve.id());
             if (reserved != null && (localTree.hasCompletedResearch(reserved)
                                        || localTree.getResearchInProgress().stream().anyMatch(running -> reserved.equals(running.getId()))))
             {
@@ -466,7 +466,7 @@ public class ResearchDirector
             {
                 if (requirement instanceof BuildingResearchRequirement building && !requirement.isFulfilled(colony))
                 {
-                    final BuildingEntry entry = IBuildingRegistry.getInstance().get(building.getBuilding());
+                    final BuildingEntry entry = IBuildingRegistry.getInstance().getValue(building.getBuilding());
                     if (entry != null)
                     {
                         blocked.merge(entry.getBuildingBlock(), building.getBuildingLevel(), Integer::max);
@@ -501,14 +501,13 @@ public class ResearchDirector
         ItemStack familyGood = ItemStack.EMPTY;
         for (final SizedIngredient cost : research.getCostList())
         {
-            final ItemStack[] candidates = cost.getItems();
+            final ItemStack[] candidates = com.minecolonies.api.crafting.RecipeCompat.stacks(java.util.Optional.of(cost.ingredient())).toArray(new ItemStack[0]);
             if (cost.count() <= 0 || candidates == null || candidates.length == 0)
             {
                 continue;
             }
 
-            int inRacks = Math.min(cost.count(), InventoryUtils.hasBuildingEnoughElseCount(university,
-              item -> IGlobalResearch.isUniversityResearchMatch(item, cost), cost.count()));
+            int inRacks = Math.min(cost.count(), university.hasEnoughElseCount(item -> IGlobalResearch.isUniversityResearchMatch(item, cost), cost.count()));
 
             if (pick && progression && inRacks < cost.count())
             {
@@ -663,7 +662,7 @@ public class ResearchDirector
                     continue;
                 }
                 final ItemStack taken = stock.extractItem(slot, Math.min(wanted - moved, held.getCount()), false);
-                final ItemStack left = InventoryUtils.addItemStackToItemHandlerWithResult(racks, taken.copy());
+                final ItemStack left = InventoryUtils.insert(racks, taken.copy());
                 moved += taken.getCount() - left.getCount();
                 if (sample.isEmpty())
                 {
@@ -672,7 +671,7 @@ public class ResearchDirector
                 if (!left.isEmpty())
                 {
 
-                    InventoryUtils.addItemStackToItemHandler(stock, left);
+                    InventoryUtils.insert(stock, left);
                     break;
                 }
             }
@@ -685,9 +684,9 @@ public class ResearchDirector
         return moved;
     }
 
-    private static Set<ResourceLocation> chosenResearchIds()
+    private static Set<Identifier> chosenResearchIds()
     {
-        final Set<ResourceLocation> ids = new HashSet<>();
+        final Set<Identifier> ids = new HashSet<>();
         for (final String list : new String[] {AutopilotConfig.RESEARCH_CAPSTONES.get(), AutopilotConfig.RESEARCH_FORKS.get()})
         {
             for (final String entry : list.split(","))
@@ -695,7 +694,7 @@ public class ResearchDirector
                 final String trimmed = entry.trim();
                 if (!trimmed.isEmpty())
                 {
-                    final ResourceLocation id = ResourceLocation.tryParse(trimmed);
+                    final Identifier id = Identifier.tryParse(trimmed);
                     if (id != null)
                     {
                         ids.add(id);
@@ -712,7 +711,7 @@ public class ResearchDirector
         {
             if (requirement instanceof BuildingResearchRequirement building)
             {
-                final BuildingEntry entry = IBuildingRegistry.getInstance().get(building.getBuilding());
+                final BuildingEntry entry = IBuildingRegistry.getInstance().getValue(building.getBuilding());
                 if (entry != null && entry.getBuildingBlock() == ModBlocks.blockHutGraveyard)
                 {
                     return true;
@@ -736,11 +735,11 @@ public class ResearchDirector
 
     private List<WantedResearch> computeWanted(final IColony colony)
     {
-        final Set<ResourceLocation> hutEffects = new HashSet<>();
-        final Map<ResourceLocation, Block> hutByEffect = new HashMap<>();
+        final Set<Identifier> hutEffects = new HashSet<>();
+        final Map<Identifier, Block> hutByEffect = new HashMap<>();
         for (final Block hut : ModBlocks.getHuts())
         {
-            final ResourceLocation effectId = colony.getResearchManager().getResearchEffectIdFrom(hut);
+            final Identifier effectId = colony.getResearchManager().getResearchEffectIdFrom(hut);
             if (MinecoloniesAPIProxy.getInstance().getGlobalResearchTree().hasResearchEffect(effectId))
             {
                 hutEffects.add(effectId);
@@ -751,24 +750,24 @@ public class ResearchDirector
         final boolean fullTree = AutopilotConfig.get(colony, AutopilotConfig.RESEARCH_FULL_TREE);
 
         final boolean cavalry = cavalryWanted(colony);
-        final Set<ResourceLocation> chosenResearch = chosenResearchIds();
+        final Set<Identifier> chosenResearch = chosenResearchIds();
         final IGlobalResearchTree tree = IGlobalResearchTree.getInstance();
 
-        for (final ResourceLocation chosen : chosenResearch)
+        for (final Identifier chosen : chosenResearch)
         {
             if (!tree.hasResearch(chosen))
             {
                 ColonyAutopilot.LOGGER.warn("research.forks/research.capstones entry '{}' matches no research — that either/or is left to the player", chosen);
             }
         }
-        final Map<ResourceLocation, WantedResearch> found = new HashMap<>();
-        for (final ResourceLocation branch : tree.getBranches())
+        final Map<Identifier, WantedResearch> found = new HashMap<>();
+        for (final Identifier branch : tree.getBranches())
         {
-            final Deque<ResourceLocation> queue = new ArrayDeque<>(tree.getPrimaryResearch(branch));
-            final Set<ResourceLocation> visited = new HashSet<>();
+            final Deque<Identifier> queue = new ArrayDeque<>(tree.getPrimaryResearch(branch));
+            final Set<Identifier> visited = new HashSet<>();
             while (!queue.isEmpty())
             {
-                final ResourceLocation id = queue.poll();
+                final Identifier id = queue.poll();
                 if (!visited.add(id))
                 {
                     continue;
@@ -847,7 +846,7 @@ public class ResearchDirector
 
                 want(found, branch, id, research.getDepth(), unlocked, tier);
 
-                ResourceLocation parentId = research.getParent();
+                Identifier parentId = research.getParent();
                 while (parentId != null)
                 {
                     final IGlobalResearch parent = tree.getResearch(branch, parentId);
@@ -875,8 +874,8 @@ public class ResearchDirector
         return result;
     }
 
-    private static void want(final Map<ResourceLocation, WantedResearch> found, final ResourceLocation branch,
-      final ResourceLocation id, final int depth, final Block unlocks, final int tier)
+    private static void want(final Map<Identifier, WantedResearch> found, final Identifier branch,
+      final Identifier id, final int depth, final Block unlocks, final int tier)
     {
         final WantedResearch existing = found.get(id);
         if (existing == null || tier < existing.tier())
@@ -886,9 +885,9 @@ public class ResearchDirector
         }
     }
 
-    private static Set<ResourceLocation> combatEffects;
+    private static Set<Identifier> combatEffects;
 
-    private static Set<ResourceLocation> combatEffects()
+    private static Set<Identifier> combatEffects()
     {
         if (combatEffects == null)
         {

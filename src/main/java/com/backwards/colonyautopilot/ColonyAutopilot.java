@@ -10,7 +10,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -33,7 +33,7 @@ public class ColonyAutopilot
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> GUARDS_IGNORE = net.minecraft.tags.TagKey.create(
-      net.minecraft.core.registries.Registries.ENTITY_TYPE, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MOD_ID, "guards_ignore"));
+      net.minecraft.core.registries.Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(MOD_ID, "guards_ignore"));
 
     private static final boolean RIG_ACTIVE_COLONIES = Boolean.getBoolean("colonyautopilot.rig.activeColonies");
 
@@ -45,6 +45,7 @@ public class ColonyAutopilot
 
     public ColonyAutopilot(final IEventBus modBus, final ModContainer container)
     {
+        ChunkKeeper.TICKET_TYPES.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, AutopilotConfig.SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, AutopilotConfig.CLIENT_SPEC);
         ModItems.ITEMS.register(modBus);
@@ -66,7 +67,7 @@ public class ColonyAutopilot
               event.getEntity().sendSystemMessage(net.minecraft.network.chat.Component
                 .literal("This build of Colony Autopilot no longer carries its maker's mark. Colony Autopilot was created by Backwards: ")
                 .append(net.minecraft.network.chat.Component.literal(page).withStyle(style -> style.withUnderlined(true)
-                  .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, page))))));
+                  .withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(java.net.URI.create(page)))))));
         }
         ProblemLedger.arm();
 
@@ -119,11 +120,11 @@ public class ColonyAutopilot
 
         if (net.neoforged.fml.ModList.get().isLoaded("tacz"))
         {
-            NeoForge.EVENT_BUS.register(new GunEnchants());
+            // 26.1 port: TaCZ compat (GunEnchants) is not built.
             LOGGER.info("TaCZ found — guns take enchantments (guns.enchantments)");
         }
 
-        if (net.neoforged.api.distmarker.Dist.CLIENT == net.neoforged.fml.loading.FMLEnvironment.dist)
+        if (net.neoforged.api.distmarker.Dist.CLIENT == net.neoforged.fml.loading.FMLEnvironment.getDist())
         {
             ZoneRenderer.register();
         }
@@ -329,12 +330,12 @@ public class ColonyAutopilot
             return;
         }
         final net.minecraft.world.level.block.state.BlockState trap = traps.next().value().defaultBlockState();
-        final net.minecraft.resources.ResourceLocation name = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(trap.getBlock());
+        final net.minecraft.resources.Identifier name = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(trap.getBlock());
         final net.minecraft.world.level.BlockGetter nowhere = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
         final net.minecraft.world.phys.shapes.VoxelShape cube = net.minecraft.world.phys.shapes.Shapes.block();
         try
         {
-            final net.minecraft.world.entity.Entity citizen = com.minecolonies.api.entity.ModEntities.CITIZEN.create(server.overworld());
+            final net.minecraft.world.entity.Entity citizen = com.minecolonies.api.entity.ModEntities.CITIZEN.create(server.overworld(), net.minecraft.world.entity.EntitySpawnReason.LOAD);
             if (trap.getCollisionShape(nowhere, net.minecraft.core.BlockPos.ZERO, net.minecraft.world.phys.shapes.CollisionContext.of(citizen)) != cube)
             {
                 LOGGER.warn("Trap blocks are not a wall to citizens: the hold on block collision cannot attach (a citizen is not stopped by {}),"
@@ -518,16 +519,15 @@ public class ColonyAutopilot
 
     static net.neoforged.neoforge.common.util.FakePlayer fakeOwner(final ServerLevel level, final IColony colony)
     {
-        final GameRules.IntegerValue radius = level.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS);
-        final int own = radius.get();
+        final int own = level.getGameRules().get(GameRules.RESPAWN_RADIUS);
         final net.minecraft.world.level.storage.WorldData worldData = level.getServer().getWorldData();
         final net.minecraft.world.level.GameType mode = worldData.getGameType();
-        final net.minecraft.core.BlockPos spawn = level.getSharedSpawnPos();
+        final net.minecraft.core.BlockPos spawn = level.getRespawnData().pos();
         final boolean spawnUnloaded = level.getChunkSource().getChunkNow(spawn.getX() >> 4, spawn.getZ() >> 4) == null;
 
         try
         {
-            radius.set(0, null);
+            level.getGameRules().set(GameRules.RESPAWN_RADIUS, 0, null);
             if (spawnUnloaded)
             {
 
@@ -538,7 +538,7 @@ public class ColonyAutopilot
         }
         finally
         {
-            radius.set(own, null);
+            level.getGameRules().set(GameRules.RESPAWN_RADIUS, own, null);
             if (spawnUnloaded)
             {
                 worldData.setGameType(mode);
@@ -584,28 +584,26 @@ public class ColonyAutopilot
 
     private static void applyPatrolTweak(final MinecraftServer server)
     {
-        ownRule(server, GameRules.RULE_DO_PATROL_SPAWNING, AutopilotConfig.live(AutopilotConfig.DISABLE_VANILLA_PATROLS), 0,
+        ownRule(server, GameRules.SPAWN_PATROLS, "doPatrolSpawning", AutopilotConfig.live(AutopilotConfig.DISABLE_VANILLA_PATROLS), 0,
           "Disabled vanilla pillager patrol spawning (tweaks.disableVanillaPatrols)");
     }
 
     private static void applyFireTweak(final MinecraftServer server)
     {
-        ownRule(server, GameRules.RULE_DOFIRETICK, AutopilotConfig.live(AutopilotConfig.DISABLE_FIRE_TICK), 0,
-          "Disabled fire spread (doFireTick=false, tweaks.disableFireTick) — fire can't spread through the colony");
+        // 26.1: doFireTick became fire_spread_radius_around_player; 0 stops fire spreading.
+        ownRule(server, GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, "doFireTick", AutopilotConfig.live(AutopilotConfig.DISABLE_FIRE_TICK), 0,
+          "Disabled fire spread (fire_spread_radius_around_player=0, tweaks.disableFireTick) — fire can't spread through the colony");
     }
 
     private static void applyMobGriefingTweak(final MinecraftServer server)
     {
-        ownRule(server, GameRules.RULE_MOBGRIEFING, AutopilotConfig.live(AutopilotConfig.DISABLE_MOB_GRIEFING), 0,
-          "Disabled mob griefing (mobGriefing=false, tweaks.disableMobGriefing) — creepers and modded mobs break no blocks");
+        ownRule(server, GameRules.MOB_GRIEFING, "mobGriefing", AutopilotConfig.live(AutopilotConfig.DISABLE_MOB_GRIEFING), 0,
+          "Disabled mob griefing (mob_griefing=false, tweaks.disableMobGriefing) — creepers and modded mobs break no blocks");
     }
 
     private static void applySpawnRadiusTweak(final MinecraftServer server)
     {
-        final int wanted = AutopilotConfig.SPAWN_CHUNK_RADIUS.get();
-        ownRule(server, GameRules.RULE_SPAWN_CHUNK_RADIUS,
-          AutopilotConfig.masterOn() && wanted > 0 && net.neoforged.fml.ModList.get().isLoaded("sporeinquisition"), wanted,
-          "Spawn chunks kept loaded to radius " + wanted + " (vanilla 2; tweaks.spawnChunkRadius) — the rednight's battlefield at world spawn always ticks");
+        // 26.1: spawn chunks are gone (1.21.9 removed the spawnChunkRadius gamerule); tweaks.spawnChunkRadius does nothing.
     }
 
     static void applyWorldTweaks(final MinecraftServer server)
@@ -617,14 +615,27 @@ public class ColonyAutopilot
         applySpawnRadiusTweak(server);
     }
 
-    private static <T extends GameRules.Value<T>> void ownRule(final MinecraftServer server, final GameRules.Key<T> key,
+    /**
+     * Takes over a gamerule while a tweak is on and gives the old value back when it is turned off.
+     * 26.1: gamerules are typed GameRule values with new ids; the ownership record of a 1.21.1 world is still found
+     * under the old camelCase id (legacyId).
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> void ownRule(final MinecraftServer server, final net.minecraft.world.level.gamerules.GameRule<T> rule, final String legacyId,
       final boolean live, final int wanted, final String appliedLog)
     {
-        final T rule = server.getGameRules().getRule(key);
-        final boolean flag = rule instanceof GameRules.BooleanValue;
-        final int current = flag ? (((GameRules.BooleanValue) rule).get() ? 1 : 0) : ((GameRules.IntegerValue) rule).get();
+        final T value = server.getGameRules().get(rule);
+        final boolean flag = value instanceof Boolean;
+        final int current = flag ? (((Boolean) value) ? 1 : 0) : (Integer) value;
         final WorldSwitches world = WorldSwitches.get(server);
-        final int[] owned = world.ownedRule(key.getId());
+        final String id = rule.id();
+        int[] owned = world.ownedRule(id);
+        if (owned == null && world.ownedRule(legacyId) != null)
+        {
+            owned = world.ownedRule(legacyId);
+            world.releaseRule(legacyId);
+            world.ownRule(id, owned[0], owned[1]);
+        }
         final int target;
         if (live)
         {
@@ -632,7 +643,7 @@ public class ColonyAutopilot
             {
                 return;
             }
-            world.ownRule(key.getId(), owned != null ? owned[0] : current, wanted);
+            world.ownRule(id, owned != null ? owned[0] : current, wanted);
             target = wanted;
         }
         else
@@ -641,28 +652,21 @@ public class ColonyAutopilot
             {
                 return;
             }
-            world.releaseRule(key.getId());
+            world.releaseRule(id);
             if (current != owned[1] || current == owned[0])
             {
                 return;
             }
             target = owned[0];
         }
-        if (flag)
-        {
-            ((GameRules.BooleanValue) rule).set(target != 0, server);
-        }
-        else
-        {
-            ((GameRules.IntegerValue) rule).set(target, server);
-        }
+        server.getGameRules().set(rule, (T) (flag ? (Object) (target != 0) : (Object) target), server);
         if (live)
         {
             LOGGER.info(appliedLog);
         }
         else
         {
-            LOGGER.info("Gave the world its {} gamerule back ({} -> {}) — the tweak that changed it is off", key.getId(),
+            LOGGER.info("Gave the world its {} gamerule back ({} -> {}) — the tweak that changed it is off", id,
               flag ? String.valueOf(current != 0) : String.valueOf(current), flag ? String.valueOf(target != 0) : String.valueOf(target));
         }
     }

@@ -33,7 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.item.ItemStack;
@@ -128,7 +128,7 @@ public class DamageWatch
 
         static BuildingMemory of(final ColonyGrounds.SentinelMemory saved, final boolean owesRepair, final BlockPos parent)
         {
-            final ResourceLocation id = ResourceLocation.tryParse(saved.hutBlock());
+            final Identifier id = Identifier.tryParse(saved.hutBlock());
             final Block hut = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
             if (!(hut instanceof AbstractBlockHut<?>))
             {
@@ -1352,8 +1352,8 @@ public class DamageWatch
         {
             return;
         }
-        final CompoundTag tagData = teData.getCompound("blueprintDataProvider");
-        tagData.putString("name", packMeta.getSubPath(Utils.resolvePath(loaded.getFilePath(), tagData.getString("name"))));
+        final CompoundTag tagData = teData.getCompoundOrEmpty("blueprintDataProvider");
+        tagData.putString("name", packMeta.getSubPath(Utils.resolvePath(loaded.getFilePath(), tagData.getStringOr("name", ""))));
         tagData.putString("pack", loaded.getPackName());
         hut.readSchematicDataFromNBT(teData);
         level.getChunkSource().blockChanged(pos);

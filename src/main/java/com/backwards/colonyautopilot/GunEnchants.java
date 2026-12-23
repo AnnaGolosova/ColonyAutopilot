@@ -10,7 +10,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -55,7 +55,7 @@ final class GunEnchants
         {
             for (final Holder<Enchantment> enchantment : net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentsForCrafting(addition).keySet())
             {
-                if (enchantment.unwrapKey().map(key -> key.location().getNamespace().equals(ColonyAutopilot.MOD_ID)).orElse(false))
+                if (enchantment.unwrapKey().map(key -> key.identifier().getNamespace().equals(ColonyAutopilot.MOD_ID)).orElse(false))
                 {
                     event.setCanceled(true);
                     return;
@@ -66,7 +66,7 @@ final class GunEnchants
 
     private static ResourceKey<Enchantment> key(final String name)
     {
-        return ResourceKey.create(Registries.ENCHANTMENT, ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, name));
+        return ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, name));
     }
 
     @SubscribeEvent
@@ -134,7 +134,7 @@ final class GunEnchants
         final List<LivingEntity> bystanders = target.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(SHRAPNEL_REACH),
           nearby -> nearby != target && nearby != attacker && nearby.isAlive() && (nearby instanceof Enemy || isSpore(nearby))
                       && !(nearby instanceof OwnableEntity owned && owned.getOwnerUUID() != null)
-                      && !nearby.getType().is(ColonyAutopilot.GUARDS_IGNORE));
+                      && !nearby.is(ColonyAutopilot.GUARDS_IGNORE));
 
         bystanders.sort(java.util.Comparator.comparingDouble(nearby -> nearby.distanceToSqr(target)));
         for (int i = 0; i < bystanders.size() && i < SHRAPNEL_HIT_PER_LEVEL * shrapnel; i++)
@@ -168,7 +168,7 @@ final class GunEnchants
 
     private static boolean holdsItsGround(final LivingEntity target)
     {
-        if (target instanceof net.minecraft.world.entity.player.Player || target.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES))
+        if (target instanceof net.minecraft.world.entity.player.Player || target.is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES))
         {
             return true;
         }
@@ -194,7 +194,7 @@ final class GunEnchants
             return;
         }
         final boolean slowedOnly = holdsItsGround(target);
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, CRYO_TICKS[Math.min(cryo, CRYO_TICKS.length) - 1],
+        target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, CRYO_TICKS[Math.min(cryo, CRYO_TICKS.length) - 1],
           slowedOnly ? cryo - 1 : CRYO_STANDSTILL), attacker);
         if (!slowedOnly)
         {
@@ -202,7 +202,7 @@ final class GunEnchants
         }
     }
 
-    private static ItemStack firedGun(final boolean serverSide, final LivingEntity attacker, final ResourceLocation gunId)
+    private static ItemStack firedGun(final boolean serverSide, final LivingEntity attacker, final Identifier gunId)
     {
         if (!serverSide || attacker == null || !AutopilotConfig.SPEC.isLoaded() || !AutopilotConfig.live(AutopilotConfig.GUN_ENCHANTMENTS))
         {

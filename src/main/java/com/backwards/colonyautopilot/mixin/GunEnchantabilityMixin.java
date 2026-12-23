@@ -3,7 +3,7 @@ package com.backwards.colonyautopilot.mixin;
 
 import com.backwards.colonyautopilot.AutopilotConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class GunEnchantabilityMixin
 {
     @Unique
-    private static final ResourceLocation COLONYAUTOPILOT$GUN_ID = ResourceLocation.fromNamespaceAndPath("tacz", "modern_kinetic_gun");
+    private static final Identifier COLONYAUTOPILOT$GUN_ID = Identifier.fromNamespaceAndPath("tacz", "modern_kinetic_gun");
 
     @Unique
     private static final int COLONYAUTOPILOT$GUN_ENCHANTABILITY = 16;
@@ -31,7 +31,7 @@ public class GunEnchantabilityMixin
         if (colonyautopilot$gun == null)
         {
 
-            final Item found = BuiltInRegistries.ITEM.get(COLONYAUTOPILOT$GUN_ID);
+            final Item found = BuiltInRegistries.ITEM.getValue(COLONYAUTOPILOT$GUN_ID);
             if (found == Items.AIR)
             {
                 return false;

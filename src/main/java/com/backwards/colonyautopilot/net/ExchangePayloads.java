@@ -11,7 +11,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -23,7 +23,7 @@ public final class ExchangePayloads
 
     public record OpenExchange(ColonyId colony) implements CustomPacketPayload
     {
-        public static final Type<OpenExchange> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "open_exchange"));
+        public static final Type<OpenExchange> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "open_exchange"));
         public static final StreamCodec<RegistryFriendlyByteBuf, OpenExchange> CODEC =
           StreamCodec.composite(ColonyId.STREAM_CODEC, OpenExchange::colony, OpenExchange::new);
 
@@ -58,7 +58,7 @@ public final class ExchangePayloads
 
     public record RelayRoads(ColonyId colony) implements CustomPacketPayload
     {
-        public static final Type<RelayRoads> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "relay_roads"));
+        public static final Type<RelayRoads> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "relay_roads"));
         public static final StreamCodec<RegistryFriendlyByteBuf, RelayRoads> CODEC =
           StreamCodec.composite(ColonyId.STREAM_CODEC, RelayRoads::colony, RelayRoads::new);
 
@@ -82,7 +82,7 @@ public final class ExchangePayloads
                 return;
             }
             player.sendSystemMessage(SettingsPayloads.mayEdit(colony, player)
-              ? GrowthDirector.relayRoadsPressed(colony, player.getGameProfile().getName())
+              ? GrowthDirector.relayRoadsPressed(colony, player.getGameProfile().name())
               : Component.literal(ROADS_DENIED).withStyle(ChatFormatting.RED));
         });
     }

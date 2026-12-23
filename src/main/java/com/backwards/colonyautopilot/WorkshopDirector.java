@@ -102,15 +102,15 @@ public class WorkshopDirector
         if (craftableIndex == null)
         {
             craftableIndex = new HashMap<>();
-            for (final RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING))
+            for (final RecipeHolder<CraftingRecipe> holder : level.getServer().getRecipeManager().recipeMap().byType(RecipeType.CRAFTING))
             {
                 final CraftingRecipe recipe = holder.value();
                 if (recipe.isSpecial())
                 {
                     continue;
                 }
-                final ItemStack result = recipe.getResultItem(level.registryAccess());
-                if (result.isEmpty() || recipe.getIngredients().size() > 9)
+                final ItemStack result = com.minecolonies.api.crafting.RecipeCompat.result(recipe);
+                if (result.isEmpty() || com.minecolonies.api.crafting.RecipeCompat.ingredients(recipe).size() > 9)
                 {
                     continue;
                 }
@@ -118,9 +118,9 @@ public class WorkshopDirector
                 boolean foreign = false;
                 if (BuiltInRegistries.ITEM.getKey(result.getItem()).getNamespace().equals("minecraft"))
                 {
-                    for (final Ingredient ingredient : recipe.getIngredients())
+                    for (final Ingredient ingredient : com.minecolonies.api.crafting.RecipeCompat.ingredients(recipe).stream().flatMap(java.util.Optional::stream).toList())
                     {
-                        final ItemStack[] options = ingredient.getItems();
+                        final ItemStack[] options = ingredient.items().map(net.minecraft.world.item.ItemStack::new).toArray(net.minecraft.world.item.ItemStack[]::new);
                         if (options.length > 0 && !BuiltInRegistries.ITEM.getKey(options[0].getItem()).getNamespace().equals("minecraft"))
                         {
                             foreign = true;
@@ -140,13 +140,10 @@ public class WorkshopDirector
             return false;
         }
         final List<ItemStack> inputs = new ArrayList<>();
-        for (final Ingredient ingredient : holder.value().getIngredients())
+        // 26.1: empty grid slots are empty Optionals (RecipeCompat.ingredients)
+        for (final Ingredient ingredient : com.minecolonies.api.crafting.RecipeCompat.ingredients(holder.value()).stream().flatMap(java.util.Optional::stream).toList())
         {
-            if (ingredient.isEmpty())
-            {
-                continue;
-            }
-            final ItemStack[] options = ingredient.getItems();
+            final ItemStack[] options = ingredient.items().map(net.minecraft.world.item.ItemStack::new).toArray(net.minecraft.world.item.ItemStack[]::new);
             if (options.length == 0)
             {
                 return false;
@@ -158,7 +155,7 @@ public class WorkshopDirector
             return false;
         }
 
-        final ItemStack result = holder.value().getResultItem(level.registryAccess()).copy();
+        final ItemStack result = com.minecolonies.api.crafting.RecipeCompat.result(holder.value()).copy();
         if (AutopilotConfig.progressionMode(colony) && inputs.stream().anyMatch(input -> Exchange.familyValue(input.getItem()) > 0)
               && (ItemStackUtils.ISFOOD.test(wanted) || inputs.stream().mapToLong(Treasury::cost).sum() > Treasury.cost(result)))
         {
@@ -166,7 +163,7 @@ public class WorkshopDirector
         }
 
         if (result.getCount() > 1 && inputs.stream().anyMatch(input -> craftableIndex.get(input.getItem()) instanceof RecipeHolder<CraftingRecipe> packing
-              && packing.value().getIngredients().stream().anyMatch(ingredient -> ingredient.test(wanted))))
+              && com.minecolonies.api.crafting.RecipeCompat.ingredients(packing.value()).stream().flatMap(java.util.Optional::stream).anyMatch(ingredient -> ingredient.test(wanted))))
         {
             return false;
         }

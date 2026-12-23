@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -105,7 +105,7 @@ public class GolemKeeper
     public void onEntityLeave(final EntityLeaveLevelEvent event)
     {
         if (!(event.getEntity() instanceof IronGolem golem) || !(event.getLevel() instanceof ServerLevel level)
-              || !golem.getPersistentData().getBoolean(GOLEM_TAG))
+              || !golem.getPersistentData().getBooleanOr(GOLEM_TAG, false))
         {
             return;
         }
@@ -124,12 +124,12 @@ public class GolemKeeper
     public void onGolemDeath(final LivingDeathEvent event)
     {
         if (!(event.getEntity() instanceof IronGolem golem) || !(golem.level() instanceof ServerLevel level)
-              || !golem.getPersistentData().getBoolean(GOLEM_TAG))
+              || !golem.getPersistentData().getBooleanOr(GOLEM_TAG, false))
         {
             return;
         }
         golem.setCustomName(null);
-        ColonyGrounds.get(level).setGolemFall(golem.getPersistentData().getLong(POST_TAG), level.getGameTime());
+        ColonyGrounds.get(level).setGolemFall(golem.getPersistentData().getLongOr(POST_TAG, 0L), level.getGameTime());
         ColonyAutopilot.LOGGER.info("a village golem fell at {} — its post forges the next one a game-day from now",
           golem.blockPosition().toShortString());
     }
@@ -138,11 +138,11 @@ public class GolemKeeper
     public void onEntityJoin(final EntityJoinLevelEvent event)
     {
         if (event.getEntity() instanceof IronGolem golem && event.getLevel() instanceof ServerLevel level
-              && golem.getPersistentData().getBoolean(GOLEM_TAG))
+              && golem.getPersistentData().getBooleanOr(GOLEM_TAG, false))
         {
             golem.setPathfindingMalus(PathType.WATER, -1.0F);
             wentCold.remove(golem.getUUID());
-            twinCheck.add(GlobalPos.of(level.dimension(), BlockPos.of(golem.getPersistentData().getLong(POST_TAG))));
+            twinCheck.add(GlobalPos.of(level.dimension(), BlockPos.of(golem.getPersistentData().getLongOr(POST_TAG, 0L))));
         }
     }
 
@@ -268,8 +268,8 @@ public class GolemKeeper
                 {
                     for (final IronGolem twin : level.getEntitiesOfClass(IronGolem.class,
                       new AABB(post).inflate(ADOPTION_SCAN, 48, ADOPTION_SCAN),
-                      candidate -> candidate != golem && candidate.isAlive() && candidate.getPersistentData().getBoolean(GOLEM_TAG)
-                                     && candidate.getPersistentData().getLong(POST_TAG) == postKey))
+                      candidate -> candidate != golem && candidate.isAlive() && candidate.getPersistentData().getBooleanOr(GOLEM_TAG, false)
+                                     && candidate.getPersistentData().getLongOr(POST_TAG, 0L) == postKey))
                     {
                         twin.discard();
                     }
@@ -280,7 +280,7 @@ public class GolemKeeper
             final GlobalPos cold = wentCold.get(known);
             if (cold != null && cold.dimension().equals(level.dimension())
                   && (!WorldUtil.isChunkLoaded(level, cold.pos().getX() >> 4, cold.pos().getZ() >> 4)
-                        || !level.areEntitiesLoaded(ChunkPos.asLong(cold.pos()))))
+                        || !level.areEntitiesLoaded(ChunkPos.pack(cold.pos()))))
             {
                 return;
             }
@@ -323,7 +323,7 @@ public class GolemKeeper
         {
             for (int cz = (post.getZ() - ADOPTION_SCAN) >> 4; cz <= (post.getZ() + ADOPTION_SCAN) >> 4; cz++)
             {
-                if (level.getChunkSource().hasChunk(cx, cz) && !level.areEntitiesLoaded(ChunkPos.asLong(cx, cz)))
+                if (level.getChunkSource().hasChunk(cx, cz) && !level.areEntitiesLoaded(ChunkPos.pack(cx, cz)))
                 {
                     return;
                 }
@@ -340,7 +340,7 @@ public class GolemKeeper
             if (living != null)
             {
                 final CompoundTag twinData = living.getPersistentData();
-                final BlockPos twinAt = twinData.contains(HOME_TAG) ? BlockPos.of(twinData.getLong(HOME_TAG)) : living.blockPosition();
+                final BlockPos twinAt = twinData.contains(HOME_TAG) ? BlockPos.of(twinData.getLongOr(HOME_TAG, 0L)) : living.blockPosition();
                 final int gx = twinAt.getX() - post.getX();
                 final int gz = twinAt.getZ() - post.getZ();
                 avoid = Math.abs(gx) >= Math.abs(gz) ? (gx >= 0 ? Direction.EAST : Direction.WEST)
@@ -359,12 +359,12 @@ public class GolemKeeper
             }
             return;
         }
-        final IronGolem golem = EntityType.IRON_GOLEM.create(level);
+        final IronGolem golem = EntityType.IRON_GOLEM.create(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
         if (golem == null)
         {
             return;
         }
-        golem.moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0, 0);
+        golem.snapTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0, 0);
         golem.setPlayerCreated(true);
         golem.setPersistenceRequired();
 
@@ -373,7 +373,7 @@ public class GolemKeeper
         final Direction sideDir = Math.abs(sx) >= Math.abs(sz) ? (sx >= 0 ? Direction.EAST : Direction.WEST)
                                                                : (sz >= 0 ? Direction.SOUTH : Direction.NORTH);
         final BlockPos home = isTownHall ? post.relative(sideDir, PATROL_RADIUS / 2) : post;
-        golem.restrictTo(home, PATROL_RADIUS);
+        golem.setHomeTo(home, PATROL_RADIUS);
         golem.getPersistentData().putBoolean(GOLEM_TAG, true);
         golem.getPersistentData().putLong(POST_TAG, postKey);
         golem.getPersistentData().putLong(HOME_TAG, home.asLong());
@@ -400,18 +400,18 @@ public class GolemKeeper
     private static List<IronGolem> stamped(final ServerLevel level, final BlockPos post, final long postKey)
     {
         return level.getEntitiesOfClass(IronGolem.class, new AABB(post).inflate(ADOPTION_SCAN, 48, ADOPTION_SCAN),
-          golem -> golem.isAlive() && golem.getPersistentData().getBoolean(GOLEM_TAG) && golem.getPersistentData().getLong(POST_TAG) == postKey);
+          golem -> golem.isAlive() && golem.getPersistentData().getBooleanOr(GOLEM_TAG, false) && golem.getPersistentData().getLongOr(POST_TAG, 0L) == postKey);
     }
 
     private static void restoreLeash(final IronGolem golem, final BlockPos post)
     {
-        if (golem.hasRestriction())
+        if (golem.hasHome())
         {
             return;
         }
         final CompoundTag data = golem.getPersistentData();
-        final BlockPos home = data.contains(HOME_TAG) ? BlockPos.of(data.getLong(HOME_TAG)) : post;
-        golem.restrictTo(home, PATROL_RADIUS);
+        final BlockPos home = data.contains(HOME_TAG) ? BlockPos.of(data.getLongOr(HOME_TAG, 0L)) : post;
+        golem.setHomeTo(home, PATROL_RADIUS);
     }
 
     int dismissAll()
@@ -435,7 +435,7 @@ public class GolemKeeper
         for (final ServerLevel level : levels)
         {
             for (final IronGolem golem : level.getEntities(EntityType.IRON_GOLEM,
-              candidate -> candidate.isAlive() && candidate.getPersistentData().getBoolean(GOLEM_TAG)))
+              candidate -> candidate.isAlive() && candidate.getPersistentData().getBooleanOr(GOLEM_TAG, false)))
             {
                 final IColony at = IColonyManager.getInstance().getColonyByPosFromWorld(level, golem.blockPosition());
                 if (at != null && kept.contains(ColonyAutopilot.colonyKey(at)))
@@ -480,7 +480,7 @@ public class GolemKeeper
         }
         int removed = 0;
         for (final IronGolem golem : level.getEntities(EntityType.IRON_GOLEM,
-          candidate -> candidate.isAlive() && candidate.getPersistentData().getBoolean(GOLEM_TAG)))
+          candidate -> candidate.isAlive() && candidate.getPersistentData().getBooleanOr(GOLEM_TAG, false)))
         {
             if (posts.contains(golem.getPersistentData().getLong(POST_TAG))
                   || IColonyManager.getInstance().getColonyByPosFromWorld(level, golem.blockPosition()) == colony)

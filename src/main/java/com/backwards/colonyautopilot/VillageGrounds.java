@@ -329,7 +329,7 @@ final class VillageGrounds
 
         int cleared = 0;
         final int rawTop = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-        for (int y = rawTop; y > level.getMinBuildHeight() && cleared < 32; y--)
+        for (int y = rawTop; y > level.getMinY() && cleared < 32; y--)
         {
             final BlockPos pos = new BlockPos(x, y, z);
             if (!SiteSelector.STANDING_CLUTTER.contains(level.getBlockState(pos).getBlock()))
@@ -853,7 +853,7 @@ final class VillageGrounds
             {
 
                 int rooted = surfaceY;
-                while (rooted > level.getMinBuildHeight() && level.getBlockState(new BlockPos(x, rooted - 1, z)).is(BlockTags.LOGS))
+                while (rooted > level.getMinY() && level.getBlockState(new BlockPos(x, rooted - 1, z)).is(BlockTags.LOGS))
                 {
                     rooted--;
                 }
@@ -880,7 +880,7 @@ final class VillageGrounds
         {
 
             int cleared = 0;
-            for (int y = surfaceY; y > level.getMinBuildHeight() && cleared < 32; y--)
+            for (int y = surfaceY; y > level.getMinY() && cleared < 32; y--)
             {
                 final BlockPos pos = new BlockPos(x, y, z);
                 if (!SiteSelector.STANDING_CLUTTER.contains(level.getBlockState(pos).getBlock()))

@@ -11,6 +11,9 @@ import java.util.Map;
 
 public final class WorldSwitches extends SavedData
 {
+    private static final net.minecraft.world.level.saveddata.SavedDataType<WorldSwitches> TYPE =
+      LegacySavedData.type("world", "colonyautopilot_world", WorldSwitches::new, WorldSwitches::load, WorldSwitches::save);
+
     private static final String NAME = "colonyautopilot_world";
 
     private Boolean master;
@@ -23,8 +26,7 @@ public final class WorldSwitches extends SavedData
 
     static WorldSwitches get(final MinecraftServer server)
     {
-        return server.overworld().getDataStorage().computeIfAbsent(
-          new SavedData.Factory<>(WorldSwitches::new, WorldSwitches::load, null), NAME);
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
     Boolean master()
@@ -57,7 +59,6 @@ public final class WorldSwitches extends SavedData
         }
     }
 
-    @Override
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         if (master != null)
@@ -78,12 +79,12 @@ public final class WorldSwitches extends SavedData
         final WorldSwitches world = new WorldSwitches();
         if (tag.contains("master"))
         {
-            world.master = tag.getBoolean("master");
+            world.master = tag.getBooleanOr("master", false);
         }
-        final CompoundTag rules = tag.getCompound("ownedRules");
-        for (final String rule : rules.getAllKeys())
+        final CompoundTag rules = tag.getCompoundOrEmpty("ownedRules");
+        for (final String rule : rules.keySet())
         {
-            final int[] values = rules.getIntArray(rule);
+            final int[] values = rules.getIntArray(rule).orElseGet(() -> new int[0]);
             if (values.length == 2)
             {
                 world.ownedRules.put(rule, values);

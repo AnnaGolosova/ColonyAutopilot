@@ -3,7 +3,7 @@
   "minVersion": "0.8.5",
   "package": "com.backwards.colonyautopilot.mixin",
   "plugin": "com.backwards.colonyautopilot.mixin.OptionalTargetsPlugin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "mixins": [
     "WorkerUtilMixin",
     "EntityNavigationUtilsMixin",
@@ -17,7 +17,6 @@
     "BlockStateBaseMixin",
     "ClipContextMixin",
     "EntityAIWorkFishermanMixin",
-    "GunEnchantabilityMixin",
     "MobCategoryAccessor",
     "MobEffectInstanceAccessor",
     "PostBoxRequestMixin",

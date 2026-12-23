@@ -14,7 +14,7 @@ public final class ModItems
       ITEMS.registerItem("zone_marker", properties -> new ZoneMarkerItem(properties.stacksTo(1)));
 
     public static final DeferredItem<Item> COLONY_BUCKS =
-      ITEMS.registerSimpleItem("colony_bucks", new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON).fireResistant());
+      ITEMS.registerSimpleItem("colony_bucks", () -> new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON).fireResistant());
 
     private ModItems()
     {

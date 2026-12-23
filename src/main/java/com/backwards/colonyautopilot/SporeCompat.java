@@ -11,7 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerFunctionManager;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +21,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
@@ -45,23 +45,23 @@ public final class SporeCompat
 {
     static final String MOD_ID = "spore";
 
-    private static final List<ResourceLocation> INFESTED_EARTH_IDS = List.of(
-      ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_dirt"),
-      ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_sand"),
-      ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_red_sand"),
-      ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_gravel"),
-      ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_clay"),
-      ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_soul_sand"),
-      ResourceLocation.fromNamespaceAndPath(MOD_ID, "rooted_mycelium"),
-      ResourceLocation.withDefaultNamespace("mycelium"));
+    private static final List<Identifier> INFESTED_EARTH_IDS = List.of(
+      Identifier.fromNamespaceAndPath(MOD_ID, "infested_dirt"),
+      Identifier.fromNamespaceAndPath(MOD_ID, "infested_sand"),
+      Identifier.fromNamespaceAndPath(MOD_ID, "infested_red_sand"),
+      Identifier.fromNamespaceAndPath(MOD_ID, "infested_gravel"),
+      Identifier.fromNamespaceAndPath(MOD_ID, "infested_clay"),
+      Identifier.fromNamespaceAndPath(MOD_ID, "infested_soul_sand"),
+      Identifier.fromNamespaceAndPath(MOD_ID, "rooted_mycelium"),
+      Identifier.withDefaultNamespace("mycelium"));
 
-    private static final ResourceLocation INFECTION_EFFECT = ResourceLocation.fromNamespaceAndPath(MOD_ID, "mycelium_ef");
+    private static final Identifier INFECTION_EFFECT = Identifier.fromNamespaceAndPath(MOD_ID, "mycelium_ef");
 
-    private static final Set<ResourceLocation> INFECTION_EFFECTS = Set.of(INFECTION_EFFECT,
-      ResourceLocation.fromNamespaceAndPath(MOD_ID, "marker"), ResourceLocation.fromNamespaceAndPath(MOD_ID, "uneasy"));
+    private static final Set<Identifier> INFECTION_EFFECTS = Set.of(INFECTION_EFFECT,
+      Identifier.fromNamespaceAndPath(MOD_ID, "marker"), Identifier.fromNamespaceAndPath(MOD_ID, "uneasy"));
 
     private static final ResourceKey<DamageType> INFECTION_DAMAGE =
-      ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "mycelium_overtake"));
+      ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "mycelium_overtake"));
 
     private static final int INFECTION_SLOW_TICKS = 100;
 
@@ -76,7 +76,7 @@ public final class SporeCompat
             final Set<Block> found = new HashSet<>();
             if (ModList.get().isLoaded(MOD_ID))
             {
-                for (final ResourceLocation id : INFESTED_EARTH_IDS)
+                for (final Identifier id : INFESTED_EARTH_IDS)
                 {
                     BuiltInRegistries.BLOCK.getOptional(id).ifPresent(found::add);
                 }
@@ -86,26 +86,26 @@ public final class SporeCompat
         return infestedEarth;
     }
 
-    private static final Map<ResourceLocation, ResourceLocation> CREEP_CURE_IDS = Map.ofEntries(
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_stone"), ResourceLocation.withDefaultNamespace("stone")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_deepslate"), ResourceLocation.withDefaultNamespace("deepslate")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_cobblestone"), ResourceLocation.withDefaultNamespace("cobblestone")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_cobbled_deepslate"), ResourceLocation.withDefaultNamespace("cobbled_deepslate")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_dirt"), ResourceLocation.withDefaultNamespace("dirt")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_sand"), ResourceLocation.withDefaultNamespace("sand")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_red_sand"), ResourceLocation.withDefaultNamespace("red_sand")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_gravel"), ResourceLocation.withDefaultNamespace("gravel")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_clay"), ResourceLocation.withDefaultNamespace("clay")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_netherrack"), ResourceLocation.withDefaultNamespace("netherrack")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_soul_sand"), ResourceLocation.withDefaultNamespace("soul_sand")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_end_stone"), ResourceLocation.withDefaultNamespace("end_stone")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_bricks"), ResourceLocation.withDefaultNamespace("bricks")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_stone_bricks"), ResourceLocation.withDefaultNamespace("stone_bricks")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_laboratory_block"), ResourceLocation.fromNamespaceAndPath(MOD_ID, "lab_block")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_laboratory_block1"), ResourceLocation.fromNamespaceAndPath(MOD_ID, "lab_block1")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_laboratory_block2"), ResourceLocation.fromNamespaceAndPath(MOD_ID, "lab_block2")),
-      Map.entry(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infested_laboratory_block3"), ResourceLocation.fromNamespaceAndPath(MOD_ID, "lab_block3")),
-      Map.entry(ResourceLocation.withDefaultNamespace("mycelium"), ResourceLocation.withDefaultNamespace("dirt")));
+    private static final Map<Identifier, Identifier> CREEP_CURE_IDS = Map.ofEntries(
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_stone"), Identifier.withDefaultNamespace("stone")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_deepslate"), Identifier.withDefaultNamespace("deepslate")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_cobblestone"), Identifier.withDefaultNamespace("cobblestone")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_cobbled_deepslate"), Identifier.withDefaultNamespace("cobbled_deepslate")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_dirt"), Identifier.withDefaultNamespace("dirt")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_sand"), Identifier.withDefaultNamespace("sand")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_red_sand"), Identifier.withDefaultNamespace("red_sand")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_gravel"), Identifier.withDefaultNamespace("gravel")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_clay"), Identifier.withDefaultNamespace("clay")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_netherrack"), Identifier.withDefaultNamespace("netherrack")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_soul_sand"), Identifier.withDefaultNamespace("soul_sand")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_end_stone"), Identifier.withDefaultNamespace("end_stone")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_bricks"), Identifier.withDefaultNamespace("bricks")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_stone_bricks"), Identifier.withDefaultNamespace("stone_bricks")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_laboratory_block"), Identifier.fromNamespaceAndPath(MOD_ID, "lab_block")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_laboratory_block1"), Identifier.fromNamespaceAndPath(MOD_ID, "lab_block1")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_laboratory_block2"), Identifier.fromNamespaceAndPath(MOD_ID, "lab_block2")),
+      Map.entry(Identifier.fromNamespaceAndPath(MOD_ID, "infested_laboratory_block3"), Identifier.fromNamespaceAndPath(MOD_ID, "lab_block3")),
+      Map.entry(Identifier.withDefaultNamespace("mycelium"), Identifier.withDefaultNamespace("dirt")));
 
     private static Map<Block, Block> creepCure;
 
@@ -116,7 +116,7 @@ public final class SporeCompat
             final Map<Block, Block> found = new HashMap<>();
             if (ModList.get().isLoaded(MOD_ID))
             {
-                for (final Map.Entry<ResourceLocation, ResourceLocation> pair : CREEP_CURE_IDS.entrySet())
+                for (final Map.Entry<Identifier, Identifier> pair : CREEP_CURE_IDS.entrySet())
                 {
                     BuiltInRegistries.BLOCK.getOptional(pair.getKey()).ifPresent(sick ->
                       BuiltInRegistries.BLOCK.getOptional(pair.getValue()).ifPresent(clean -> found.put(sick, clean)));
@@ -149,7 +149,7 @@ public final class SporeCompat
             {
                 for (final String id : NATURAL_INFECTION_IDS)
                 {
-                    BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath(MOD_ID, id)).ifPresent(found::add);
+                    BuiltInRegistries.BLOCK.getOptional(Identifier.fromNamespaceAndPath(MOD_ID, id)).ifPresent(found::add);
                 }
             }
             infection = Set.copyOf(found);
@@ -164,7 +164,7 @@ public final class SporeCompat
         return level.getScoreboard().getObjective(REDNIGHT_MARKER) != null;
     }
 
-    private static final ResourceLocation REDNIGHT_FUNCTION = ResourceLocation.fromNamespaceAndPath("inqui", "summon_primordial_mound");
+    private static final Identifier REDNIGHT_FUNCTION = Identifier.fromNamespaceAndPath("inqui", "summon_primordial_mound");
 
     private boolean rednightSettled = false;
 
@@ -292,7 +292,7 @@ public final class SporeCompat
 
         final net.minecraft.nbt.CompoundTag data = event.getEntity().getPersistentData();
 
-        if (event.loadedFromDisk() || data.getBoolean(GRACE_SEEN_TAG)
+        if (event.loadedFromDisk() || data.getBooleanOr(GRACE_SEEN_TAG, false)
               || (event.getEntity() instanceof Projectile projectile && projectile.getOwner() instanceof Player)
               || !quiet(level))
         {
@@ -331,7 +331,7 @@ public final class SporeCompat
     public void onEggSpawn(final net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent event)
     {
 
-        if (event.getSpawnType() != MobSpawnType.SPAWN_EGG || !isSporeEntity(event.getEntity()))
+        if (event.getSpawnType() != EntitySpawnReason.SPAWN_ITEM_USE || !isSporeEntity(event.getEntity()))
         {
             return;
         }
@@ -413,7 +413,7 @@ public final class SporeCompat
         kind = KINDS.get(type);
         if (kind == null)
         {
-            final ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+            final Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
             final boolean spore = id.getNamespace().equals(MOD_ID);
             kind = new SporeKind(type, spore, spore && GRIEF_DESPITE_RULE.contains(id.getPath()), spore && CREEP_PAINTERS.contains(id.getPath()), id.toString());
             KINDS.put(type, kind);
@@ -496,7 +496,7 @@ public final class SporeCompat
             {
                 continue;
             }
-            final ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(culprit.getType());
+            final Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(culprit.getType());
             if (id.getNamespace().equals(MOD_ID))
             {
                 spore = true;
@@ -525,14 +525,14 @@ public final class SporeCompat
             return;
         }
         event.setCanceled(true);
-        if (!villager.hasEffect(MobEffects.MOVEMENT_SLOWDOWN))
+        if (!villager.hasEffect(MobEffects.SLOWNESS))
         {
             ColonyAutopilot.LOGGER.debug("[{}] the infection slows {} instead of hurting them", colony == null ? "-" : colony.getName(), villager.getName().getString());
         }
-        villager.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, INFECTION_SLOW_TICKS, 0, false, true));
+        villager.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, INFECTION_SLOW_TICKS, 0, false, true));
     }
 
-    private static final Set<ResourceLocation> unknownSporeEffects = new HashSet<>();
+    private static final Set<Identifier> unknownSporeEffects = new HashSet<>();
 
     private void nurseAllColonies()
     {
@@ -586,7 +586,7 @@ public final class SporeCompat
             for (final MobEffectInstance effect : List.copyOf(entity.getActiveEffects()))
             {
                 final var key = effect.getEffect().unwrapKey();
-                if (key.isPresent() && key.get().location().getNamespace().equals(MOD_ID) && !INFECTION_EFFECTS.contains(key.get().location()))
+                if (key.isPresent() && key.get().identifier().getNamespace().equals(MOD_ID) && !INFECTION_EFFECTS.contains(key.get().identifier()))
                 {
                     spore.add(effect);
                 }
@@ -619,7 +619,7 @@ public final class SporeCompat
             logged.remove(id);
             for (final MobEffectInstance effect : spore)
             {
-                final var location = effect.getEffect().unwrapKey().map(k -> k.location()).orElse(null);
+                final var location = effect.getEffect().unwrapKey().map(k -> k.identifier()).orElse(null);
                 if (location != null && unknownSporeEffects.add(location))
                 {
                     ColonyAutopilot.LOGGER.info("[{}] the nurse now also clears the spore effect {}", colony.getName(), location);
@@ -657,14 +657,14 @@ public final class SporeCompat
         {
             return false;
         }
-        final ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        final Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         if (!id.getNamespace().equals(MOD_ID))
         {
             return false;
         }
         if (id.getPath().equals("mound"))
         {
-            return entity.saveWithoutId(new CompoundTag()).getInt("age") < 10;
+            return com.ldtteam.structurize.util.NbtCompat.saveEntityWithoutId(entity).getIntOr("age", 0) < 10;
         }
         return id.getPath().equals("gastgaber") || id.getPath().equals("tendril") || id.getPath().equals("scamper");
     }

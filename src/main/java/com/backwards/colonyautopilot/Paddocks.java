@@ -27,10 +27,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.Bee;
-import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.animal.bee.Bee;
+import net.minecraft.world.entity.animal.equine.Horse;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -117,7 +117,7 @@ final class Paddocks
         {
             for (int chunkZ = Math.min(corners.getA().getZ(), corners.getB().getZ()) >> 4; chunkZ <= Math.max(corners.getA().getZ(), corners.getB().getZ()) >> 4; chunkZ++)
             {
-                if (!WorldUtil.isChunkLoaded(level, chunkX, chunkZ) || !level.areEntitiesLoaded(ChunkPos.asLong(chunkX, chunkZ)))
+                if (!WorldUtil.isChunkLoaded(level, chunkX, chunkZ) || !level.areEntitiesLoaded(ChunkPos.pack(chunkX, chunkZ)))
                 {
                     return;
                 }
@@ -143,7 +143,7 @@ final class Paddocks
         int spawned = 0;
         for (int i = inPen; i < 2; i++)
         {
-            final Animal animal = species.spawn(level, spot, MobSpawnType.MOB_SUMMONED);
+            final Animal animal = species.spawn(level, spot, EntitySpawnReason.MOB_SUMMONED);
             if (animal != null)
             {
 
@@ -222,7 +222,7 @@ final class Paddocks
         boolean herdInSight = true;
         for (final BlockPos stall : stable.stallPositions())
         {
-            herdInSight &= !stable.isInBuilding(stall) || level.areEntitiesLoaded(ChunkPos.asLong(stall));
+            herdInSight &= !stable.isInBuilding(stall) || level.areEntitiesLoaded(ChunkPos.pack(stall));
         }
         for (final ICitizenData rider : stable.getModule(BuildingModules.CAVALRY_STABLE_WORK).getAssignedCitizen())
         {
@@ -241,7 +241,7 @@ final class Paddocks
         for (int wanted = herdInSight ? Math.min(2 * stable.getBuildingLevel() - herd.size(), room) : 0; wanted > 0; wanted--)
         {
             final BlockPos stall = stallFor(level, stable, false);
-            final Horse horse = stall == null ? null : EntityType.HORSE.spawn(level, stall, MobSpawnType.MOB_SUMMONED);
+            final Horse horse = stall == null ? null : EntityType.HORSE.spawn(level, stall, EntitySpawnReason.MOB_SUMMONED);
             final CavalryHorseEntity mount = horse == null ? null : CavalryHorseEntity.createFromVanilla(colony, level, horse);
             if (mount == null)
             {
@@ -306,7 +306,7 @@ final class Paddocks
                 continue;
             }
             final ItemStack piece = new ItemStack(wanted);
-            if (worn.is(wanted) || !mount.isBodyArmorItem(piece))
+            if (worn.is(wanted) || !mount.isEquippableInSlot(piece, net.minecraft.world.entity.EquipmentSlot.BODY))
             {
                 continue;
             }
@@ -482,7 +482,7 @@ final class Paddocks
     {
         final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
         final BlockState below = level.getBlockState(probe.set(x, y - 1, z));
-        return below.isSolidRender(level, probe) && below.getFluidState().isEmpty()
+        return below.isSolidRender() && below.getFluidState().isEmpty()
                  && isClear(level.getBlockState(probe.set(x, y, z)))
                  && isClear(level.getBlockState(probe.set(x, y + 1, z)));
     }
@@ -609,7 +609,7 @@ final class Paddocks
                     {
                         for (int chunkZ = (hive.getZ() - 48) >> 4; chunkZ <= (hive.getZ() + 48) >> 4; chunkZ++)
                         {
-                            if (WorldUtil.isChunkLoaded(level, chunkX, chunkZ) && !level.areEntitiesLoaded(ChunkPos.asLong(chunkX, chunkZ)))
+                            if (WorldUtil.isChunkLoaded(level, chunkX, chunkZ) && !level.areEntitiesLoaded(ChunkPos.pack(chunkX, chunkZ)))
                             {
                                 return;
                             }
@@ -620,7 +620,7 @@ final class Paddocks
                 int moved = 0;
                 for (int i = 0; i < 2; i++)
                 {
-                    final Mob bee = EntityType.BEE.spawn(level, home.above(), MobSpawnType.MOB_SUMMONED);
+                    final Mob bee = EntityType.BEE.spawn(level, home.above(), EntitySpawnReason.MOB_SUMMONED);
                     if (bee != null)
                     {
                         bee.setPersistenceRequired();
@@ -679,7 +679,7 @@ final class Paddocks
                 beekeeper.addHive(nest);
                 for (int i = 0; i < 2; i++)
                 {
-                    final Mob bee = EntityType.BEE.spawn(level, nest.above(), MobSpawnType.MOB_SUMMONED);
+                    final Mob bee = EntityType.BEE.spawn(level, nest.above(), EntitySpawnReason.MOB_SUMMONED);
                     if (bee != null)
                     {
                         bee.setPersistenceRequired();

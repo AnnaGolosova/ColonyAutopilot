@@ -67,7 +67,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
@@ -557,7 +557,7 @@ public class GrowthDirector
 
                 final boolean barracks = step.targetLevel() == 0 && step.hut() == ModBlocks.blockHutGuardTower && barracksDue(colony, countByHut, unavailable);
                 final Block hut = barracks ? ModBlocks.blockHutBarracks : step.hut();
-                final ResourceLocation research = colony.getResearchManager().getResearchEffectIdFrom(hut);
+                final Identifier research = colony.getResearchManager().getResearchEffectIdFrom(hut);
                 final String hold = hut == ModBlocks.blockHutHome
                                       ? housingHold(colony, countByHut.getOrDefault(hut, 0), lowestHomeLevel, homeBlueprintMax,
                                           maxLevelByHut.getOrDefault(ModBlocks.blockHutTownHall, 0), bedCapped, homesShallow)
@@ -1294,7 +1294,7 @@ public class GrowthDirector
                 {
                     pos.set(center.getX() + x, center.getY() + y, center.getZ() + z);
                     final BlockState floor = level.getBlockState(pos);
-                    if (!floor.isSolidRender(level, pos))
+                    if (!floor.isSolidRender())
                     {
                         continue;
                     }
@@ -1359,7 +1359,7 @@ public class GrowthDirector
                         final BlockPos cell = new BlockPos(center.getX() + x, center.getY() + y, center.getZ() + z);
                         final BlockState state = level.getBlockState(cell);
                         if ((state.isAir() || (state.canBeReplaced() && state.getFluidState().isEmpty()))
-                              && level.getBlockState(cell.below()).isSolidRender(level, cell.below()))
+                              && level.getBlockState(cell.below()).isSolidRender())
                         {
                             WorldUtil.setBlockState(level, cell, Blocks.HAY_BLOCK.defaultBlockState());
                             padded++;
@@ -1414,7 +1414,7 @@ public class GrowthDirector
                 }
                 for (int y = center.getY() + 6; y >= center.getY() - 8; y--)
                 {
-                    if (level.getBlockState(pos.set(x, y, z)).isSolidRender(level, pos))
+                    if (level.getBlockState(pos.set(x, y, z)).isSolidRender())
                     {
                         rim = rim == null ? y : Math.min(rim, y);
                         break;
@@ -1495,7 +1495,7 @@ public class GrowthDirector
                 for (int y = rim; y >= center.getY() - 8 && !drop; y--)
                 {
                     final BlockState state = level.getBlockState(pos.set(x, y, z));
-                    if (state.isSolidRender(level, pos))
+                    if (state.isSolidRender())
                     {
                         break;
                     }
@@ -1524,7 +1524,7 @@ public class GrowthDirector
                 for (int y = rim; y >= center.getY() - 8; y--)
                 {
                     final BlockState state = level.getBlockState(pos.set(x, y, z));
-                    if (state.isSolidRender(level, pos))
+                    if (state.isSolidRender())
                     {
                         break;
                     }
@@ -1641,7 +1641,7 @@ public class GrowthDirector
             final int z = BlockPos.getZ(column);
             final int bottom = ground.get(column);
             final BlockState base = level.getBlockState(pos.set(x, bottom, z));
-            if (bottom < spot.getY() - depth - 1 || !base.getFluidState().isEmpty() || !base.isSolidRender(level, pos))
+            if (bottom < spot.getY() - depth - 1 || !base.getFluidState().isEmpty() || !base.isSolidRender())
             {
                 return null;
             }
@@ -3078,7 +3078,7 @@ public class GrowthDirector
                 return;
             }
 
-            final ResourceLocation hutResearch = colony.getResearchManager().getResearchEffectIdFrom(hutBlock);
+            final Identifier hutResearch = colony.getResearchManager().getResearchEffectIdFrom(hutBlock);
             if (MinecoloniesAPIProxy.getInstance().getGlobalResearchTree().hasResearchEffect(hutResearch)
                   && colony.getResearchManager().getResearchEffects().getEffectStrength(hutResearch) < 1)
             {
@@ -3139,7 +3139,7 @@ public class GrowthDirector
                 {
                     continue;
                 }
-                final ResourceLocation effect = colony.getResearchManager().getResearchEffectIdFrom(building.getBuildingType().getBuildingBlock());
+                final Identifier effect = colony.getResearchManager().getResearchEffectIdFrom(building.getBuildingType().getBuildingBlock());
                 if (MinecoloniesAPIProxy.getInstance().getGlobalResearchTree().hasResearchEffect(effect)
                       && colony.getResearchManager().getResearchEffects().getEffectStrength(effect) <= building.getBuildingLevel())
                 {
@@ -3224,7 +3224,7 @@ public class GrowthDirector
 
     private static boolean hutUnlocked(final IColony colony, final Block hut)
     {
-        final ResourceLocation research = colony.getResearchManager().getResearchEffectIdFrom(hut);
+        final Identifier research = colony.getResearchManager().getResearchEffectIdFrom(hut);
         return !MinecoloniesAPIProxy.getInstance().getGlobalResearchTree().hasResearchEffect(research)
                  || colony.getResearchManager().getResearchEffects().getEffectStrength(research) >= 1;
     }
@@ -3605,7 +3605,7 @@ public class GrowthDirector
                     {
                         if (!WorldUtil.isChunkLoaded(level, cx, cz))
                         {
-                            cold.add(ChunkPos.asLong(cx, cz));
+                            cold.add(ChunkPos.pack(cx, cz));
                         }
                     }
                 }
@@ -4863,14 +4863,14 @@ public class GrowthDirector
           posted.getKey().getPath(), stamped.melee(), stamped.ranged());
     }
 
-    private static final ResourceLocation HUSCARL_JOB = ResourceLocation.fromNamespaceAndPath("minecolonies", "huscarl");
-    private static final ResourceLocation MARKSMAN_JOB = ResourceLocation.fromNamespaceAndPath("minecolonies", "marksman");
-    static final ResourceLocation HUSCARL_RESEARCH = ResourceLocation.fromNamespaceAndPath("minecolonies", "effects/huscarl");
-    static final ResourceLocation MARKSMAN_RESEARCH = ResourceLocation.fromNamespaceAndPath("minecolonies", "effects/marksman");
+    private static final Identifier HUSCARL_JOB = Identifier.fromNamespaceAndPath("minecolonies", "huscarl");
+    private static final Identifier MARKSMAN_JOB = Identifier.fromNamespaceAndPath("minecolonies", "marksman");
+    static final Identifier HUSCARL_RESEARCH = Identifier.fromNamespaceAndPath("minecolonies", "effects/huscarl");
+    static final Identifier MARKSMAN_RESEARCH = Identifier.fromNamespaceAndPath("minecolonies", "effects/marksman");
 
     private static final int KNIGHTS_PER_HUSCARL = 2;
 
-    private static JobEntry researchedPost(final IColony colony, final IBuilding post, final ResourceLocation job, final ResourceLocation research)
+    private static JobEntry researchedPost(final IColony colony, final IBuilding post, final Identifier job, final Identifier research)
     {
         if (colony.getResearchManager().getResearchEffects().getEffectStrength(research) <= 0)
         {
@@ -5092,7 +5092,7 @@ public class GrowthDirector
         return false;
     }
 
-    private static JobEntry postJob(final IBuilding post, final ResourceLocation key)
+    private static JobEntry postJob(final IBuilding post, final Identifier key)
     {
         for (final GuardBuildingModule module : post.getModulesByType(GuardBuildingModule.class))
         {
@@ -5624,7 +5624,7 @@ public class GrowthDirector
             return;
         }
 
-        final ResourceLocation research = colony.getResearchManager().getResearchEffectIdFrom(ModBlocks.blockHutBarracks);
+        final Identifier research = colony.getResearchManager().getResearchEffectIdFrom(ModBlocks.blockHutBarracks);
         if (MinecoloniesAPIProxy.getInstance().getGlobalResearchTree().hasResearchEffect(research)
               && colony.getResearchManager().getResearchEffects().getEffectStrength(research) < 1)
         {

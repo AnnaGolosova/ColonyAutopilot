@@ -255,7 +255,7 @@ public final class ProblemLedger
         RESCUED.keySet().removeIf(inHole);
 
         HELD_REPORTS.keySet().removeIf(inHole);
-        forgetCells(level.dimension().location().toString(), where.getX() >> 4, where.getZ() >> 4);
+        forgetCells(level.dimension().identifier().toString(), where.getX() >> 4, where.getZ() >> 4);
     }
 
     static synchronized void releaseHeld(final net.minecraft.world.level.Level level, final BlockPos where, final boolean filled)
@@ -284,7 +284,7 @@ public final class ProblemLedger
     private static boolean thirdRescue(final net.minecraft.world.level.Level level, final BlockPos where)
     {
         final long now = level.getGameTime();
-        final String dimension = level.dimension().location().toString();
+        final String dimension = level.dimension().identifier().toString();
         final int cellX = where.getX() >> 4;
         final int cellZ = where.getZ() >> 4;
         long ownCount = 0;

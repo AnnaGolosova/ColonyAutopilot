@@ -33,7 +33,7 @@ import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import com.minecolonies.core.colony.workorders.WorkOrderMiner;
 import com.minecolonies.core.util.TeleportHelper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -1703,8 +1703,8 @@ public class UpgradeDirector
         int moved = 0;
         for (final ItemStack wanted : paid)
         {
-            final int left = InventoryUtils.transferXOfFirstSlotInItemHandlerWithIntoNextFreeSlotInItemHandlerWithResult(from,
-              stack -> ItemStackUtils.compareItemStacksIgnoreStackSize(stack, wanted, true, true), wanted.getCount(), to);
+            // MineColonies inventory refactor: transfer returns the moved quantity.
+            final int left = wanted.getCount() - InventoryUtils.transfer(from, to, stack -> ItemStackUtils.compareItemStacksIgnoreStackSize(stack, wanted, true, true), wanted.getCount());
             moved += wanted.getCount() - left;
         }
         if (moved > 0)
@@ -1997,7 +1997,7 @@ public class UpgradeDirector
 
     private static boolean researchAllows(final IColony colony, final IBuilding building)
     {
-        final ResourceLocation hutResearch = colony.getResearchManager().getResearchEffectIdFrom(building.getBuildingType().getBuildingBlock());
+        final Identifier hutResearch = colony.getResearchManager().getResearchEffectIdFrom(building.getBuildingType().getBuildingBlock());
         if (MinecoloniesAPIProxy.getInstance().getGlobalResearchTree().hasResearchEffect(hutResearch))
         {
             final double strength = colony.getResearchManager().getResearchEffects().getEffectStrength(hutResearch);
@@ -2096,8 +2096,8 @@ public class UpgradeDirector
     private static boolean withinHeightBounds(final IColony colony, final IBuilding building)
     {
         final Tuple<BlockPos, BlockPos> corners = building.getCorners();
-        final int maxHeight = colony.getWorld().getMaxBuildHeight();
+        final int maxHeight = colony.getWorld().getMaxY();
         return corners.getA().getY() < maxHeight && corners.getB().getY() < maxHeight
-                 && building.getPosition().getY() > colony.getWorld().getMinBuildHeight();
+                 && building.getPosition().getY() > colony.getWorld().getMinY();
     }
 }

@@ -1375,7 +1375,7 @@ public final class AutopilotConfig
 
     private static boolean isEntityId(final Object entry)
     {
-        return entry instanceof String id && id.indexOf(':') > 0 && net.minecraft.resources.ResourceLocation.tryParse(id) != null;
+        return entry instanceof String id && id.indexOf(':') > 0 && net.minecraft.resources.Identifier.tryParse(id) != null;
     }
 
     public static boolean live(final ModConfigSpec.BooleanValue feature)

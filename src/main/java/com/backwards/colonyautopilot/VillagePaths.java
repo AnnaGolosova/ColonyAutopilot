@@ -109,7 +109,7 @@ final class VillagePaths
                 surface[i] = Integer.MIN_VALUE;
                 continue;
             }
-            if (foreign.contains(ChunkPos.asLong(x >> 4, z >> 4)))
+            if (foreign.contains(ChunkPos.pack(x >> 4, z >> 4)))
             {
                 surface[i] = Integer.MIN_VALUE;
                 skyBlind[i] = true;
@@ -386,7 +386,7 @@ final class VillagePaths
             {
                 final int rx = w > half ? corner[0] : x + sides[i].getStepX() * w;
                 final int rz = w > half ? corner[1] : z + sides[i].getStepZ() * w;
-                if (!WorldUtil.isChunkLoaded(level, rx >> 4, rz >> 4) || foreign.contains(ChunkPos.asLong(rx >> 4, rz >> 4)))
+                if (!WorldUtil.isChunkLoaded(level, rx >> 4, rz >> 4) || foreign.contains(ChunkPos.pack(rx >> 4, rz >> 4)))
                 {
                     continue;
                 }
@@ -531,7 +531,7 @@ final class VillagePaths
             {
                 final int cx = x + sides[i].getStepX() * w;
                 final int cz = z + sides[i].getStepZ() * w;
-                if (!WorldUtil.isChunkLoaded(level, cx >> 4, cz >> 4) || foreign.contains(ChunkPos.asLong(cx >> 4, cz >> 4)) || SiteSelector.insideAny(shields, cx, cz))
+                if (!WorldUtil.isChunkLoaded(level, cx >> 4, cz >> 4) || foreign.contains(ChunkPos.pack(cx >> 4, cz >> 4)) || SiteSelector.insideAny(shields, cx, cz))
                 {
                     continue;
                 }
@@ -582,7 +582,7 @@ final class VillagePaths
                 final long cell = BlockPos.asLong(base.getX(), 0, base.getZ());
                 final Integer low = bandLow.get(cell);
                 if (!lanes.containsKey(cell) && !paintedColumns.containsKey(cell) && (low == null || y < low + 1 || y > bandHigh.get(cell) + CLEAR_HEIGHT + 1)
-                      && WorldUtil.isChunkLoaded(level, base.getX() >> 4, base.getZ() >> 4) && !foreign.contains(ChunkPos.asLong(base.getX() >> 4, base.getZ() >> 4))
+                      && WorldUtil.isChunkLoaded(level, base.getX() >> 4, base.getZ() >> 4) && !foreign.contains(ChunkPos.pack(base.getX() >> 4, base.getZ() >> 4))
                       && !SiteSelector.insideAny(obstacles, base.getX(), base.getZ()))
                 {
                     spots[i][k] = base;
@@ -724,13 +724,13 @@ final class VillagePaths
         {
             for (int w = -half - 1; w <= half + 1; w++)
             {
-                touched.add(ChunkPos.asLong((columns.get(i)[0] + sides[i].getStepX() * w) >> 4, (columns.get(i)[1] + sides[i].getStepZ() * w) >> 4));
+                touched.add(ChunkPos.pack((columns.get(i)[0] + sides[i].getStepX() * w) >> 4, (columns.get(i)[1] + sides[i].getStepZ() * w) >> 4));
             }
 
             final int[] corner = i + 1 < columns.size() ? cornerOf(columns, sides, i) : null;
             if (corner != null)
             {
-                touched.add(ChunkPos.asLong(corner[0] >> 4, corner[1] >> 4));
+                touched.add(ChunkPos.pack(corner[0] >> 4, corner[1] >> 4));
             }
         }
         final Set<Long> foreign = new HashSet<>();
@@ -1372,7 +1372,7 @@ final class VillagePaths
             {
 
                 BlockPos base = pos;
-                while (base.getY() > level.getMinBuildHeight() && level.getBlockState(base.below()).is(BlockTags.LOGS))
+                while (base.getY() > level.getMinY() && level.getBlockState(base.below()).is(BlockTags.LOGS))
                 {
                     base = base.below();
                 }
@@ -1449,7 +1449,7 @@ final class VillagePaths
 
     private static boolean fallingRunHoldsFluid(final ServerLevel level, final BlockPos from)
     {
-        for (BlockPos pos = from; pos.getY() < level.getMaxBuildHeight(); pos = pos.above())
+        for (BlockPos pos = from; pos.getY() < level.getMaxY(); pos = pos.above())
         {
             if (!(level.getBlockState(pos).getBlock() instanceof Fallable))
             {
@@ -1845,7 +1845,7 @@ final class VillagePaths
                       || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.DOORS) || state.is(BlockTags.TRAPDOORS) || state.is(BlockTags.WALLS)
                       || state.is(BlockTags.WOOL) || state.is(BlockTags.ALL_SIGNS) || state.is(BlockTags.BANNERS) || state.is(BlockTags.IMPERMEABLE)
                       || state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH) || state.is(Blocks.LANTERN) || state.is(Blocks.LADDER)
-                      || state.is(Blocks.CHAIN) || state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH) || state.is(Blocks.SOUL_LANTERN)
+                      || state.is(Blocks.IRON_CHAIN) || state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH) || state.is(Blocks.SOUL_LANTERN)
                       || state.is(Blocks.REDSTONE_TORCH) || state.is(Blocks.REDSTONE_WALL_TORCH) || state.is(BlockTags.CANDLES)
                       || state.is(BlockTags.BUTTONS) || state.getBlock() instanceof IronBarsBlock || state.is(Blocks.END_ROD)
                       || state.is(Blocks.LIGHTNING_ROD) || state.is(BlockTags.WOOL_CARPETS) || state.is(BlockTags.FLOWER_POTS)

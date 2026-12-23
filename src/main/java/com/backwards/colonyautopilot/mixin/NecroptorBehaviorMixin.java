@@ -3,7 +3,7 @@ package com.backwards.colonyautopilot.mixin;
 
 import com.backwards.colonyautopilot.Arrivals;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,7 +20,7 @@ public class NecroptorBehaviorMixin
       at = @At("HEAD"), cancellable = true, require = 0)
     private static void colonyautopilot$holdHook(final ServerLevel level, final LivingEntity necroptor, final CallbackInfo ci)
     {
-        if (Arrivals.held(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.fromNamespaceAndPath(Arrivals.MUTATIONCRAFT, "light_hook")), level)
+        if (Arrivals.held(BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath(Arrivals.MUTATIONCRAFT, "light_hook")), level)
               || Arrivals.hookNestFull(level, necroptor))
         {
             ci.cancel();

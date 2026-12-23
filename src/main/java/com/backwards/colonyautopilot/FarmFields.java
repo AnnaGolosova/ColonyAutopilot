@@ -25,7 +25,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -466,7 +466,7 @@ final class FarmFields
             {
                 continue;
             }
-            if (level.getBiome(well).value().coldEnoughToSnow(well))
+            if (level.getBiome(well).value().coldEnoughToSnow(well, level.getSeaLevel()))
             {
                 WorldUtil.setBlockState(level, well.below(), Blocks.GLOWSTONE.defaultBlockState());
             }
@@ -562,7 +562,7 @@ final class FarmFields
 
     private static boolean farmable(final BlockState state)
     {
-        return state.is(BlockTags.DIRT) || state.getBlock() instanceof FarmBlock || state.getBlock() instanceof MinecoloniesFarmland;
+        return state.is(BlockTags.DIRT) || state.getBlock() instanceof FarmlandBlock || state.getBlock() instanceof MinecoloniesFarmland;
     }
 
     private record FieldSurvey(BlockPos natural, BlockPos forced)

@@ -7,7 +7,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -33,12 +33,8 @@ public final class ZoneRenderer
     }
 
     @SubscribeEvent
-    public static void onRenderLevel(final RenderLevelStageEvent event)
+    public static void onRenderLevel(final RenderLevelStageEvent.AfterTranslucentBlocks event)
     {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
-        {
-            return;
-        }
         final Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null
               || (!mc.player.getMainHandItem().is(ModItems.ZONE_MARKER.get())
@@ -59,18 +55,18 @@ public final class ZoneRenderer
         }
 
         final Camera camera = mc.gameRenderer.getMainCamera();
-        final Vec3 cam = camera.getPosition();
+        // 26.1: the stage is an event subclass; boxes are drawn with ShapeRenderer and the lines render type.
+        final Vec3 cam = camera.position();
         final PoseStack pose = event.getPoseStack();
-        pose.pushPose();
-        pose.translate(-cam.x, -cam.y, -cam.z);
         final MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        final VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        final VertexConsumer lines = buffers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.lines());
+        final float width = mc.gameRenderer.getGameRenderState().windowRenderState.appropriateLineWidth;
+        final int color = net.minecraft.util.ARGB.colorFromFloat(0.85F, 0.15F, 0.9F, 0.35F);
         for (final AABB box : cachedBoxes)
         {
-            LevelRenderer.renderLineBox(pose, lines, box, 0.15F, 0.9F, 0.35F, 0.85F);
+            net.minecraft.client.renderer.ShapeRenderer.renderShape(pose, lines, net.minecraft.world.phys.shapes.Shapes.create(box), -cam.x, -cam.y, -cam.z, color, width);
         }
-        buffers.endBatch(RenderType.lines());
-        pose.popPose();
+        buffers.endBatch(net.minecraft.client.renderer.rendertype.RenderTypes.lines());
     }
 
     private static List<AABB> rebuild(final Minecraft mc)

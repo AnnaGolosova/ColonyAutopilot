@@ -7,7 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -41,6 +41,13 @@ import java.util.regex.Pattern;
 
 public final class Exchange implements Merchant
 {
+    // 26.1: Merchant#stillValid is abstract; the exchange stays open while this player trades with it.
+    @Override
+    public boolean stillValid(final net.minecraft.world.entity.player.Player player)
+    {
+        return getTradingPlayer() == player;
+    }
+
 
     private static final Pattern OFFER_LINE = Pattern.compile("\\s*(\\S+)\\s+x(\\d{1,4})\\s*->\\s*(\\d{1,4})\\s*");
 
@@ -110,7 +117,7 @@ public final class Exchange implements Merchant
                 ColonyAutopilot.LOGGER.warn("economy.offers: '{}' skipped — write it as '<item id> x<count> -> <bucks>'", line);
                 continue;
             }
-            final ResourceLocation id = ResourceLocation.tryParse(match.group(1));
+            final Identifier id = Identifier.tryParse(match.group(1));
             final Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
             if (item == Items.AIR)
             {
@@ -156,7 +163,7 @@ public final class Exchange implements Merchant
         final Map<String, Set<Item>> named = new LinkedHashMap<>();
         offered.forEach((item, offer) -> {
             final Set<String> materials = new LinkedHashSet<>();
-            for (final TagKey<Item> tag : new ItemStack(item).getTags().toList())
+            for (final TagKey<Item> tag : new ItemStack(item).typeHolder().tags().toList())
             {
                 final Matcher material = MATERIAL_TAG.matcher(tag.location().getPath());
                 if (tag.location().getNamespace().equals("c") && material.matches())
@@ -206,7 +213,7 @@ public final class Exchange implements Merchant
     {
         final Map<Item, Size> members = new HashMap<>();
         FORMS.forEach((form, size) -> {
-            final ResourceLocation tag = ResourceLocation.tryParse(form.formatted(material));
+            final Identifier tag = Identifier.tryParse(form.formatted(material));
             if (tag != null)
             {
                 BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, tag)).forEach(holder -> members.merge(holder.value(), size, Exchange::larger));
@@ -214,7 +221,7 @@ public final class Exchange implements Merchant
         });
         UNTAGGED_MEMBERS.getOrDefault(material, Map.of()).forEach((member, size) -> {
             final boolean tagged = member.startsWith("#");
-            final ResourceLocation id = ResourceLocation.tryParse(tagged ? member.substring(1) : member);
+            final Identifier id = Identifier.tryParse(tagged ? member.substring(1) : member);
             if (id == null)
             {
                 return;
@@ -437,7 +444,7 @@ public final class Exchange implements Merchant
             if (!inventoryHolds(moving))
             {
 
-                player.displayClientMessage(Component.literal("Make room for " + moving.getCount() + " ColonyBucks"), true);
+                player.sendOverlayMessage(Component.literal("Make room for " + moving.getCount() + " ColonyBucks"));
                 return ItemStack.EMPTY;
             }
             final ItemStack taken = moving.copy();

@@ -41,8 +41,8 @@ public final class AutopilotMenu
                     return 0;
                 }
 
-                final boolean host = mc.getSingleplayerServer() != null && mc.getSingleplayerServer().isSingleplayerOwner(mc.player.getGameProfile());
-                if (!mc.player.hasPermissions(2) && !host && !colony.getPermissions().hasPermission(mc.player, Action.ACCESS_HUTS))
+                final boolean host = mc.getSingleplayerServer() != null && mc.getSingleplayerServer().isSingleplayerOwner(mc.player.nameAndId());
+                if (!mc.player.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(net.minecraft.server.permissions.PermissionLevel.byId(2))) && !host && !colony.getPermissions().hasPermission(mc.player, Action.ACCESS_HUTS))
                 {
                     context.getSource().sendFailure(Component.translatable("colonyautopilot.gui.noaccess", colony.getName()));
                     return 0;
@@ -50,7 +50,7 @@ public final class AutopilotMenu
                 final IBuildingView hall = colony.getClientBuildingManager().getTownHall();
                 final BuildingTownHall.View townHall = hall instanceof BuildingTownHall.View view ? view : null;
 
-                mc.tell(() -> new AutopilotWindow(colony, townHall).open());
+                mc.execute(() -> new AutopilotWindow(colony, townHall).open());
                 return 1;
             })));
     }

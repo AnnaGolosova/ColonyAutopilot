@@ -51,7 +51,6 @@ import com.minecolonies.core.datalistener.model.Disease;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.effect.MobEffects;
@@ -354,8 +353,8 @@ public class ProvidenceSweep
             return;
         }
 
-        final long day = level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT)
-                           ? level.getDayTime() / 24000L : level.getGameTime() / 24000L;
+        final long day = level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME)
+                           ? level.getDefaultClockTime() / 24000L : level.getGameTime() / 24000L;
         final ColonyId key = ColonyAutopilot.colonyKey(colony);
         if (lastThreatBrace.getOrDefault(key, Long.MIN_VALUE) == day)
         {
@@ -471,7 +470,7 @@ public class ProvidenceSweep
                 top.setCount(potionKeep - potionHave[i]);
                 if (Treasury.canAfford(colony, level, Treasury.cost(top)))
                 {
-                    final int placed = top.getCount() - InventoryUtils.addItemStackToItemHandlerWithResult(racks, top).getCount();
+                    final int placed = top.getCount() - InventoryUtils.insert(racks, top).getCount();
                     Treasury.charge(colony, level, Treasury.cost(top.copyWithCount(placed)), Treasury.Line.GEAR);
                 }
             }
@@ -485,7 +484,7 @@ public class ProvidenceSweep
                     final ItemStack top = new ItemStack(scrollItems[i], scrollKeep[i] - scrollHave[i]);
                     if (Treasury.canAfford(colony, level, Treasury.cost(top)))
                     {
-                        final int placed = top.getCount() - InventoryUtils.addItemStackToItemHandlerWithResult(racks, top).getCount();
+                        final int placed = top.getCount() - InventoryUtils.insert(racks, top).getCount();
                         Treasury.charge(colony, level, Treasury.cost(top.copyWithCount(placed)), Treasury.Line.GEAR);
                     }
                 }
@@ -640,8 +639,8 @@ public class ProvidenceSweep
             if (entity == null)
             {
 
-                if (InventoryUtils.getItemCountInItemHandler(citizen.getInventory(), ItemStackUtils.ISFOOD) == 0
-                      && InventoryUtils.addItemStackToItemHandlerWithResult(citizen.getInventory(), new ItemStack(Items.BREAD, 2)).getCount() < 2)
+                if (InventoryUtils.getItemCount(citizen.getInventory(), ItemStackUtils.ISFOOD) == 0
+                      && InventoryUtils.insert(citizen.getInventory(), new ItemStack(Items.BREAD, 2)).getCount() < 2)
                 {
                     fedAt.put(citizen.getId(), now);
                     ColonyAutopilot.LOGGER.debug("[{}] pantry gave bread to hungry {}", colony.getName(), citizen.getName());
@@ -658,7 +657,7 @@ public class ProvidenceSweep
             final double fillTo = served ? SATURATION_CAP : CitizenConstants.AVERAGE_SATURATION;
             while (citizen.getSaturation() < fillTo && bites < FEED_BITE_LIMIT)
             {
-                final int slot = InventoryUtils.findFirstSlotInItemHandlerWith(citizen.getInventory(), ItemStackUtils.ISFOOD);
+                final int slot = InventoryUtils.getMatchingSlot(citizen.getInventory(), ItemStackUtils.ISFOOD);
                 if (bites == 0)
                 {
                     ownFood = slot >= 0;
@@ -737,7 +736,7 @@ public class ProvidenceSweep
 
     private static int nutrition(final Item item)
     {
-        final var food = item.getFoodProperties(new ItemStack(item), null);
+        final var food = new ItemStack(item).get(net.minecraft.core.component.DataComponents.FOOD);
         return food == null ? 0 : food.nutrition();
     }
 
@@ -1288,7 +1287,7 @@ public class ProvidenceSweep
             return Category.TOOLS;
         }
         final Item item = sample == null || sample.isEmpty() ? null : sample.getItem();
-        if (item instanceof ArmorItem || item instanceof net.minecraft.world.item.SwordItem || item instanceof net.minecraft.world.item.BowItem
+        if (item != null && (com.minecolonies.api.util.ArmorUtil.isArmor(item) || new ItemStack(item).is(net.minecraft.tags.ItemTags.SWORDS)) || item instanceof net.minecraft.world.item.BowItem
               || item instanceof net.minecraft.world.item.CrossbowItem || item instanceof net.minecraft.world.item.ShieldItem
               || item instanceof net.minecraft.world.item.TridentItem)
         {
@@ -1525,13 +1524,13 @@ public class ProvidenceSweep
             final Optional<ICitizenData> citizen = home.getCitizenForRequest(token);
             if (citizen.isPresent())
             {
-                remainder = InventoryUtils.addItemStackToItemHandlerWithResult(citizen.get().getInventory(), remainder);
+                remainder = InventoryUtils.insert(citizen.get().getInventory(), remainder);
             }
         }
         final boolean inPockets = remainder.isEmpty();
         if (!remainder.isEmpty() && home.getTileEntity() != null)
         {
-            remainder = InventoryUtils.addItemStackToItemHandlerWithResult(home.getItemHandlerCap(), remainder);
+            remainder = InventoryUtils.insert(home.getItemHandlerCap(), remainder);
         }
         if (remainder.getCount() >= stack.getCount())
         {
@@ -1623,7 +1622,7 @@ public class ProvidenceSweep
         final Set<ItemStorage> seeded = compost ? IColonyManager.getInstance().getCompatibilityManager().getCompostInputs()
                                           : IColonyManager.getInstance().getCompatibilityManager().getImmutableFlowers();
 
-        return item -> BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft") && new ItemStack(item).getFoodProperties(null) == null
+        return item -> BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft") && new ItemStack(item).get(net.minecraft.core.component.DataComponents.FOOD) == null
                          && seeded.contains(new ItemStorage(new ItemStack(item)));
     }
 
@@ -1765,7 +1764,7 @@ public class ProvidenceSweep
         {
             return false;
         }
-        if (!InventoryUtils.addItemStackToItemHandlerWithResult(stablemaster.getInventory(), armour.copy()).isEmpty())
+        if (!InventoryUtils.insert(stablemaster.getInventory(), armour.copy()).isEmpty())
         {
             return false;
         }
@@ -2129,7 +2128,7 @@ public class ProvidenceSweep
             for (final Item item : gearLadder())
             {
                 final ItemStack candidate = new ItemStack(item);
-                final int cap = item instanceof ArmorItem ? armorCap : tierCap;
+                final int cap = com.minecolonies.api.util.ArmorUtil.isArmor(item) ? armorCap : tierCap;
                 if (candidate.getMaxDamage() <= cap && deliverable.matches(candidate))
                 {
                     gear = candidate;
@@ -2206,8 +2205,8 @@ public class ProvidenceSweep
             final List<Item> ladder = new ArrayList<>(durability.keySet());
 
             ladder.sort(Comparator.<Item>comparingInt(durability::get).reversed()
-                          .thenComparing(Comparator.<Item>comparingInt(item -> item instanceof ArmorItem armor ? armor.getDefense() : 0).reversed())
-                          .thenComparing(Comparator.<Item>comparingInt(item -> item instanceof ArmorItem ? ItemStackUtils.getArmorLevel(new ItemStack(item)) : 0).reversed())
+                          .thenComparing(Comparator.<Item>comparingInt(item -> com.minecolonies.api.util.ArmorUtil.isArmor(item) ? (int) new ItemStack(item).getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY).compute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, 0, com.minecolonies.api.util.ArmorUtil.slot(item)) : 0).reversed())
+                          .thenComparing(Comparator.<Item>comparingInt(item -> com.minecolonies.api.util.ArmorUtil.isArmor(item) ? ItemStackUtils.getArmorLevel(new ItemStack(item)) : 0).reversed())
                           .thenComparing(item -> BuiltInRegistries.ITEM.getKey(item).toString()));
             gearByDurability = ladder;
         }

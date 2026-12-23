@@ -23,17 +23,9 @@ import com.minecolonies.core.colony.jobs.guard.JobKnight;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.AxeItem;
-import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.PickaxeItem;
-import net.minecraft.world.item.ShovelItem;
-import net.minecraft.world.item.SwordItem;
-import net.minecraft.world.item.TieredItem;
-import net.minecraft.world.item.Tiers;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -46,12 +38,46 @@ public class Quartermaster
 {
     private static final int PERIOD_TICKS = 200;
 
-    private static final Map<Class<?>, Item[]> TOOLS = Map.of(
-      PickaxeItem.class, new Item[] {Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE},
-      AxeItem.class, new Item[] {Items.STONE_AXE, Items.IRON_AXE, Items.DIAMOND_AXE},
-      ShovelItem.class, new Item[] {Items.STONE_SHOVEL, Items.IRON_SHOVEL, Items.DIAMOND_SHOVEL},
-      HoeItem.class, new Item[] {Items.STONE_HOE, Items.IRON_HOE, Items.DIAMOND_HOE},
-      SwordItem.class, new Item[] {Items.STONE_SWORD, Items.IRON_SWORD, Items.DIAMOND_SWORD});
+    // 26.1: tools are plain Items with components, so the kind of a tool is its item tag instead of its class.
+    private static final Map<net.minecraft.tags.TagKey<Item>, Item[]> TOOLS = Map.of(
+      net.minecraft.tags.ItemTags.PICKAXES, new Item[] {Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE},
+      net.minecraft.tags.ItemTags.AXES, new Item[] {Items.STONE_AXE, Items.IRON_AXE, Items.DIAMOND_AXE},
+      net.minecraft.tags.ItemTags.SHOVELS, new Item[] {Items.STONE_SHOVEL, Items.IRON_SHOVEL, Items.DIAMOND_SHOVEL},
+      net.minecraft.tags.ItemTags.HOES, new Item[] {Items.STONE_HOE, Items.IRON_HOE, Items.DIAMOND_HOE},
+      net.minecraft.tags.ItemTags.SWORDS, new Item[] {Items.STONE_SWORD, Items.IRON_SWORD, Items.DIAMOND_SWORD});
+
+    /**
+     * @return the tool kind (item tag) of a stack, or null if it is not one of the upgradable tools.
+     */
+    private static net.minecraft.tags.TagKey<Item> kindOf(final ItemStack stack)
+    {
+        if (stack.isEmpty())
+        {
+            return null;
+        }
+        for (final net.minecraft.tags.TagKey<Item> kind : TOOLS.keySet())
+        {
+            if (stack.is(kind))
+            {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 26.1: vanilla tool and armor materials are no longer objects on the item; the material of a vanilla item is
+     * the first word of its id (wooden, stone, iron, golden, diamond, netherite, leather, chainmail).
+     */
+    static String vanillaMaterial(final Item item)
+    {
+        final net.minecraft.resources.Identifier id = BuiltInRegistries.ITEM.getKey(item);
+        if (!id.getNamespace().equals("minecraft") || !id.getPath().contains("_"))
+        {
+            return "";
+        }
+        return id.getPath().substring(0, id.getPath().indexOf('_'));
+    }
 
     private static final Map<EquipmentSlot, Item[]> ARMOR = Map.of(
       EquipmentSlot.HEAD, new Item[] {Items.GOLDEN_HELMET, Items.CHAINMAIL_HELMET, Items.IRON_HELMET, Items.DIAMOND_HELMET},
@@ -156,21 +182,22 @@ public class Quartermaster
         }
         final InventoryCitizen pockets = citizen.getInventory();
 
-        final Set<Class<?>> kindsAtCap = new HashSet<>();
+        final Set<net.minecraft.tags.TagKey<Item>> kindsAtCap = new HashSet<>();
         for (int slot = 0; progression && slot < pockets.getSlots(); slot++)
         {
             final ItemStack held = pockets.getStackInSlot(slot);
-            if (!held.isEmpty() && TOOLS.containsKey(held.getItem().getClass()) && toolTier(held) >= cap)
+            final net.minecraft.tags.TagKey<Item> heldKind = kindOf(held);
+            if (heldKind != null && toolTier(held) >= cap)
             {
-                kindsAtCap.add(held.getItem().getClass());
+                kindsAtCap.add(heldKind);
             }
         }
         for (int slot = 0; slot < pockets.getSlots(); slot++)
         {
             final ItemStack held = pockets.getStackInSlot(slot);
             final int heldTier = toolTier(held);
-            final Class<?> kind = held.getItem().getClass();
-            final Item[] ladder = held.isEmpty() ? null : TOOLS.get(kind);
+            final net.minecraft.tags.TagKey<Item> kind = kindOf(held);
+            final Item[] ladder = kind == null ? null : TOOLS.get(kind);
             if (ladder == null || heldTier < 0 || heldTier >= cap || kindsAtCap.contains(kind) || materials.contains(held.getItem()))
             {
                 continue;
@@ -184,13 +211,13 @@ public class Quartermaster
 
             final IJob<?> job = citizen.getJob();
             if (!(job instanceof AbstractJobGuard || citizen.getWorkBuilding() instanceof AbstractBuildingGuards
-                    ? job instanceof JobKnight && kind == (job instanceof JobHuscarl ? AxeItem.class : SwordItem.class)
-                    : job instanceof JobCombatTraining ? kind == SwordItem.class
+                    ? job instanceof JobKnight && kind == (job instanceof JobHuscarl ? net.minecraft.tags.ItemTags.AXES : net.minecraft.tags.ItemTags.SWORDS)
+                    : job instanceof JobCombatTraining ? kind == net.minecraft.tags.ItemTags.SWORDS
                     : citizen.getWorkBuilding().buildingRequiresCertainAmountOfItem(new ItemStack(held.getItem()), new ArrayList<>(), true, job.getJobRegistryEntry()) == 0))
             {
                 continue;
             }
-            if (!InventoryUtils.addItemStackToItemHandler(pockets, upgrade.copy()))
+            if (!InventoryUtils.insert(pockets, upgrade.copy()).isEmpty())
             {
                 return;
             }
@@ -228,7 +255,7 @@ public class Quartermaster
                 continue;
             }
 
-            if (!(worn.getItem() instanceof ArmorItem)
+            if (!com.minecolonies.api.util.ArmorUtil.isArmor(worn.getItem())
                   || !BuiltInRegistries.ITEM.getKey(worn.getItem()).getNamespace().equals("minecraft"))
             {
                 continue;
@@ -254,17 +281,18 @@ public class Quartermaster
 
     private static int toolTier(final ItemStack stack)
     {
-        if (!stack.isEmpty() && stack.getItem() instanceof TieredItem tiered && tiered.getTier() instanceof Tiers tier)
+        if (stack.isEmpty() || kindOf(stack) == null)
         {
-            return switch (tier)
-            {
-                case WOOD, GOLD -> 0;
-                case STONE -> 1;
-                case IRON -> 2;
-                case DIAMOND -> 3;
-                case NETHERITE -> 4;
-            };
+            return -1;
         }
-        return -1;
+        return switch (vanillaMaterial(stack.getItem()))
+        {
+            case "wooden", "golden" -> 0;
+            case "stone" -> 1;
+            case "iron" -> 2;
+            case "diamond" -> 3;
+            case "netherite" -> 4;
+            default -> -1;
+        };
     }
 }

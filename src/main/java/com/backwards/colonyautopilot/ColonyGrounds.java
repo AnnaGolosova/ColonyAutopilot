@@ -9,7 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -118,10 +118,47 @@ public final class ColonyGrounds extends SavedData
     {
     }
 
+    /**
+     * 26.1: saved data is described by a SavedDataType; the file moves from data/colonyautopilot_grounds.dat to
+     * data/colonyautopilot/grounds.dat. A 1.21.1 file is read once by {@link #createOrMigrate}.
+     */
+    private static final net.minecraft.world.level.saveddata.SavedDataType<ColonyGrounds> TYPE = new net.minecraft.world.level.saveddata.SavedDataType<>(
+      net.minecraft.resources.Identifier.fromNamespaceAndPath("colonyautopilot", "grounds"),
+      ColonyGrounds::createOrMigrate,
+      level -> CompoundTag.CODEC.xmap(tag -> load(tag, registries(level)), grounds -> grounds.save(new CompoundTag(), registries(level))));
+
+    private static HolderLookup.Provider registries(final ServerLevel level)
+    {
+        return level != null ? level.registryAccess() : net.minecraft.core.RegistryAccess.EMPTY;
+    }
+
+    private static ColonyGrounds createOrMigrate(final ServerLevel level)
+    {
+        if (level == null)
+        {
+            return new ColonyGrounds();
+        }
+        final java.nio.file.Path legacy = level.getDataStorage().dataFolder.resolve(NAME + ".dat");
+        if (java.nio.file.Files.isRegularFile(legacy))
+        {
+            try
+            {
+                final CompoundTag file = net.minecraft.nbt.NbtIo.readCompressed(legacy, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+                final ColonyGrounds grounds = load(file.getCompoundOrEmpty("data"), level.registryAccess());
+                grounds.setDirty();
+                return grounds;
+            }
+            catch (final java.io.IOException e)
+            {
+                com.mojang.logging.LogUtils.getLogger().error("Could not read the 1.21.1 Colony Autopilot data {}", legacy, e);
+            }
+        }
+        return new ColonyGrounds();
+    }
+
     static ColonyGrounds get(final ServerLevel level)
     {
-        return level.getDataStorage().computeIfAbsent(
-          new SavedData.Factory<>(ColonyGrounds::new, ColonyGrounds::load, null), NAME);
+        return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
     boolean isApronDone(final int colonyId, final BlockPos hall)
@@ -816,7 +853,6 @@ public final class ColonyGrounds extends SavedData
         }
     }
 
-    @Override
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider registries)
     {
 
@@ -1112,11 +1148,11 @@ public final class ColonyGrounds extends SavedData
         final ColonyGrounds grounds = new ColonyGrounds();
         if (tag.contains("ledgerDay"))
         {
-            grounds.ledgerDay = tag.getLong("ledgerDay");
-            grounds.ledgerWorldDay = tag.getLong("ledgerWorldDay");
+            grounds.ledgerDay = tag.getLongOr("ledgerDay", 0L);
+            grounds.ledgerWorldDay = tag.getLongOr("ledgerWorldDay", 0L);
         }
-        final long[] fallenPosts = tag.getLongArray("golemPosts");
-        final long[] fallTimes = tag.getLongArray("golemFalls");
+        final long[] fallenPosts = tag.getLongArray("golemPosts").orElseGet(() -> new long[0]);
+        final long[] fallTimes = tag.getLongArray("golemFalls").orElseGet(() -> new long[0]);
         if (fallenPosts.length == fallTimes.length)
         {
             for (int j = 0; j < fallenPosts.length; j++)
@@ -1124,69 +1160,69 @@ public final class ColonyGrounds extends SavedData
                 grounds.golemFalls.put(fallenPosts[j], fallTimes[j]);
             }
         }
-        final ListTag packs = tag.getList("stablePacks", Tag.TAG_COMPOUND);
+        final ListTag packs = tag.getListOrEmpty("stablePacks");
         for (int j = 0; j < packs.size(); j++)
         {
-            final CompoundTag saved = packs.getCompound(j);
-            grounds.stablePacks.put(saved.getString("pack"), Map.entry(saved.getString("edition"), saved.getBoolean("stable")));
+            final CompoundTag saved = packs.getCompoundOrEmpty(j);
+            grounds.stablePacks.put(saved.getStringOr("pack", ""), Map.entry(saved.getStringOr("edition", ""), saved.getBooleanOr("stable", false)));
         }
-        final ListTag colonies = tag.getList("colonies", Tag.TAG_COMPOUND);
+        final ListTag colonies = tag.getListOrEmpty("colonies");
         for (int i = 0; i < colonies.size(); i++)
         {
-            final CompoundTag entry = colonies.getCompound(i);
-            final int id = entry.getInt("id");
+            final CompoundTag entry = colonies.getCompoundOrEmpty(i);
+            final int id = entry.getIntOr("id", 0);
             if (entry.contains("apronDoneAt"))
             {
-                grounds.apronDoneAt.put(id, entry.getLong("apronDoneAt"));
+                grounds.apronDoneAt.put(id, entry.getLongOr("apronDoneAt", 0L));
             }
             if (entry.contains("lastDailyRound"))
             {
-                grounds.lastDailyRound.put(id, entry.getLong("lastDailyRound"));
+                grounds.lastDailyRound.put(id, entry.getLongOr("lastDailyRound", 0L));
             }
             if (entry.contains("treasury"))
             {
-                grounds.treasury.put(id, entry.getLong("treasury"));
+                grounds.treasury.put(id, entry.getLongOr("treasury", 0L));
             }
-            if (entry.getBoolean("economyAnnounced"))
+            if (entry.getBooleanOr("economyAnnounced", false))
             {
                 grounds.economyAnnounced.add(id);
             }
             if (entry.contains("lastJobKind"))
             {
-                grounds.lastJobKind.put(id, entry.getInt("lastJobKind"));
+                grounds.lastJobKind.put(id, entry.getIntOr("lastJobKind", 0));
             }
             if (entry.contains("upgradesSinceLastPlacement"))
             {
-                grounds.upgradesSinceLastPlacement.put(id, entry.getInt("upgradesSinceLastPlacement"));
+                grounds.upgradesSinceLastPlacement.put(id, entry.getIntOr("upgradesSinceLastPlacement", 0));
             }
-            final long[] pay = entry.getLongArray("raidPay");
+            final long[] pay = entry.getLongArray("raidPay").orElseGet(() -> new long[0]);
             if (pay.length == 3)
             {
                 grounds.raidPay.put(id, pay);
             }
-            if (entry.contains("reserve", Tag.TAG_COMPOUND))
+            if (entry.contains("reserve"))
             {
-                final CompoundTag saved = entry.getCompound("reserve");
-                grounds.reserves.put(id, new Reserve(saved.getLong("credits"), saved.getLong("stocked"), saved.getString("id"), saved.getString("name"),
-                  saved.getString("good")));
+                final CompoundTag saved = entry.getCompoundOrEmpty("reserve");
+                grounds.reserves.put(id, new Reserve(saved.getLongOr("credits", 0L), saved.getLongOr("stocked", 0L), saved.getStringOr("id", ""), saved.getStringOr("name", ""),
+                  saved.getStringOr("good", "")));
             }
-            final long[] tallies = entry.getLongArray("ledger");
+            final long[] tallies = entry.getLongArray("ledger").orElseGet(() -> new long[0]);
             if (tallies.length > 0)
             {
                 grounds.ledgers.put(id, tallies);
             }
             if (entry.contains("overrides"))
             {
-                final CompoundTag settings = entry.getCompound("overrides");
+                final CompoundTag settings = entry.getCompoundOrEmpty("overrides");
                 final Map<String, String> own = new HashMap<>();
-                for (final String path : settings.getAllKeys())
+                for (final String path : settings.keySet())
                 {
-                    own.put(path, settings.getString(path));
+                    own.put(path, settings.getStringOr(path, ""));
                 }
                 grounds.overrides.put(id, own);
             }
-            final long[] anchors = entry.getLongArray("anchors");
-            final int[] values = entry.getIntArray("offsets");
+            final long[] anchors = entry.getLongArray("anchors").orElseGet(() -> new long[0]);
+            final int[] values = entry.getIntArray("offsets").orElseGet(() -> new int[0]);
             if (anchors.length > 0 && anchors.length == values.length)
             {
                 final Map<Long, Integer> offsets = new HashMap<>();
@@ -1196,8 +1232,8 @@ public final class ColonyGrounds extends SavedData
                 }
                 grounds.anchorOffsets.put(id, offsets);
             }
-            final long[] frontAnchors = entry.getLongArray("frontAnchors");
-            final int[] frontSides = entry.getIntArray("fronts");
+            final long[] frontAnchors = entry.getLongArray("frontAnchors").orElseGet(() -> new long[0]);
+            final int[] frontSides = entry.getIntArray("fronts").orElseGet(() -> new int[0]);
             if (frontAnchors.length > 0 && frontAnchors.length == frontSides.length)
             {
                 final Map<Long, Integer> sides = new HashMap<>();
@@ -1207,20 +1243,20 @@ public final class ColonyGrounds extends SavedData
                 }
                 grounds.fronts.put(id, sides);
             }
-            final long[] laid = entry.getLongArray("fields");
+            final long[] laid = entry.getLongArray("fields").orElseGet(() -> new long[0]);
             if (laid.length > 0)
             {
                 grounds.fields.put(id, unpacked(laid, new HashSet<>()));
             }
-            final long[] dug = entry.getLongArray("ponds");
+            final long[] dug = entry.getLongArray("ponds").orElseGet(() -> new long[0]);
             if (dug.length > 0)
             {
                 grounds.ponds.put(id, unpacked(dug, new HashSet<>()));
             }
-            final long[] decoAnchors = entry.getLongArray("decoAnchors");
-            final int[] decoBoxes = entry.getIntArray("decoBoxes");
+            final long[] decoAnchors = entry.getLongArray("decoAnchors").orElseGet(() -> new long[0]);
+            final int[] decoBoxes = entry.getIntArray("decoBoxes").orElseGet(() -> new int[0]);
 
-            final long[] decoWitness = entry.getLongArray("decoWitness");
+            final long[] decoWitness = entry.getLongArray("decoWitness").orElseGet(() -> new long[0]);
             if (decoAnchors.length > 0 && decoBoxes.length == decoAnchors.length * 4)
             {
                 final Map<Long, int[]> boxes = new HashMap<>();
@@ -1233,8 +1269,8 @@ public final class ColonyGrounds extends SavedData
                 }
                 grounds.decorations.put(id, boxes);
             }
-            final long[] stockAnchors = entry.getLongArray("stockAnchors");
-            final int[] stockLevels = entry.getIntArray("stockLevels");
+            final long[] stockAnchors = entry.getLongArray("stockAnchors").orElseGet(() -> new long[0]);
+            final int[] stockLevels = entry.getIntArray("stockLevels").orElseGet(() -> new int[0]);
             if (stockAnchors.length > 0 && stockAnchors.length == stockLevels.length)
             {
                 final Map<Long, Integer> stock = new HashMap<>();
@@ -1244,8 +1280,8 @@ public final class ColonyGrounds extends SavedData
                 }
                 grounds.warehouseStock.put(id, stock);
             }
-            final long[] seededAnchors = entry.getLongArray("seededAnchors");
-            final int[] seededMasks = entry.getIntArray("seededMasks");
+            final long[] seededAnchors = entry.getLongArray("seededAnchors").orElseGet(() -> new long[0]);
+            final int[] seededMasks = entry.getIntArray("seededMasks").orElseGet(() -> new int[0]);
             if (seededAnchors.length > 0 && seededAnchors.length == seededMasks.length)
             {
                 final Map<Long, Integer> seeded = new HashMap<>();
@@ -1255,23 +1291,23 @@ public final class ColonyGrounds extends SavedData
                 }
                 grounds.warehouseSeeded.put(id, seeded);
             }
-            final long[] down = entry.getLongArray("tornDown");
+            final long[] down = entry.getLongArray("tornDown").orElseGet(() -> new long[0]);
             if (down.length > 0)
             {
                 grounds.tornDown.put(id, unpacked(down, new HashSet<>()));
             }
-            final long[] woken = entry.getLongArray("crushersWoken");
+            final long[] woken = entry.getLongArray("crushersWoken").orElseGet(() -> new long[0]);
             if (woken.length > 0)
             {
                 grounds.crushersWoken.put(id, unpacked(woken, new HashSet<>()));
             }
-            final long[] owed = entry.getLongArray("owedRepairs");
+            final long[] owed = entry.getLongArray("owedRepairs").orElseGet(() -> new long[0]);
             if (owed.length > 0)
             {
                 grounds.owedRepairs.put(id, unpacked(owed, new LinkedHashSet<>()));
             }
-            final long[] recycleSites = entry.getLongArray("recycleSites");
-            final long[] recycleTimes = entry.getLongArray("recycleTimes");
+            final long[] recycleSites = entry.getLongArray("recycleSites").orElseGet(() -> new long[0]);
+            final long[] recycleTimes = entry.getLongArray("recycleTimes").orElseGet(() -> new long[0]);
             if (recycleSites.length > 0 && recycleSites.length == recycleTimes.length)
             {
                 final Map<Long, Long> recycled = new HashMap<>();
@@ -1281,49 +1317,49 @@ public final class ColonyGrounds extends SavedData
                 }
                 grounds.recycledAt.put(id, recycled);
             }
-            final ListTag remembered = entry.getList("sentinel", Tag.TAG_COMPOUND);
+            final ListTag remembered = entry.getListOrEmpty("sentinel");
             if (!remembered.isEmpty())
             {
                 final Map<Long, SentinelMemory> saved = new HashMap<>();
                 for (int j = 0; j < remembered.size(); j++)
                 {
-                    final CompoundTag memory = remembered.getCompound(j);
+                    final CompoundTag memory = remembered.getCompoundOrEmpty(j);
 
-                    final ResourceLocation block = ResourceLocation.tryParse(memory.getString("block"));
+                    final Identifier block = Identifier.tryParse(memory.getStringOr("block", ""));
                     if (block == null || !BuiltInRegistries.BLOCK.containsKey(block))
                     {
                         continue;
                     }
-                    saved.put(memory.getLong("anchor"), new SentinelMemory(memory.getString("block"), memory.getInt("level"), memory.getInt("facing"),
-                      memory.contains("rotation", Tag.TAG_STRING) ? memory.getString("rotation") : null,
-                      memory.contains("pack", Tag.TAG_STRING) ? memory.getString("pack") : null,
-                      memory.contains("path", Tag.TAG_STRING) ? memory.getString("path") : null,
-                      memory.contains("offset", Tag.TAG_INT) ? memory.getInt("offset") : null,
-                      memory.contains("front", Tag.TAG_INT) ? memory.getInt("front") : null,
-                      memory.getBoolean("taken")));
+                    saved.put(memory.getLongOr("anchor", 0L), new SentinelMemory(memory.getStringOr("block", ""), memory.getIntOr("level", 0), memory.getIntOr("facing", 0),
+                      memory.contains("rotation") ? memory.getStringOr("rotation", "") : null,
+                      memory.contains("pack") ? memory.getStringOr("pack", "") : null,
+                      memory.contains("path") ? memory.getStringOr("path", "") : null,
+                      memory.contains("offset") ? memory.getIntOr("offset", 0) : null,
+                      memory.contains("front") ? memory.getIntOr("front", 0) : null,
+                      memory.getBooleanOr("taken", false)));
                 }
                 if (!saved.isEmpty())
                 {
                     grounds.sentinelMemory.put(id, saved);
                 }
             }
-            final long[] raised = entry.getLongArray("causeways");
+            final long[] raised = entry.getLongArray("causeways").orElseGet(() -> new long[0]);
             if (raised.length > 0)
             {
                 grounds.causeways.put(id, unpacked(raised, new HashSet<>()));
             }
-            final ListTag ledger = entry.getList("roads", Tag.TAG_COMPOUND);
+            final ListTag ledger = entry.getListOrEmpty("roads");
             if (!ledger.isEmpty())
             {
                 final Map<Long, long[]> saved = new HashMap<>();
                 final Map<Long, long[]> lines = new HashMap<>();
                 for (int j = 0; j < ledger.size(); j++)
                 {
-                    saved.put(ledger.getCompound(j).getLong("anchor"), ledger.getCompound(j).getLongArray("blocks"));
+                    saved.put(ledger.getCompoundOrEmpty(j).getLongOr("anchor", 0L), ledger.getCompoundOrEmpty(j).getLongArray("blocks").orElseGet(() -> new long[0]));
 
-                    if (ledger.getCompound(j).contains("line", Tag.TAG_LONG_ARRAY))
+                    if (ledger.getCompoundOrEmpty(j).contains("line"))
                     {
-                        lines.put(ledger.getCompound(j).getLong("anchor"), ledger.getCompound(j).getLongArray("line"));
+                        lines.put(ledger.getCompoundOrEmpty(j).getLongOr("anchor", 0L), ledger.getCompoundOrEmpty(j).getLongArray("line").orElseGet(() -> new long[0]));
                     }
                 }
                 grounds.roads.put(id, saved);
@@ -1333,13 +1369,13 @@ public final class ColonyGrounds extends SavedData
                 }
             }
 
-            final long[] inWater = entry.getLongArray("roadWater");
+            final long[] inWater = entry.getLongArray("roadWater").orElseGet(() -> new long[0]);
             if (inWater.length > 0)
             {
                 grounds.roadWater.put(id, unpacked(inWater, new HashSet<>()));
             }
-            final long[] groundChunks = entry.getLongArray("groundChunks");
-            final int[] groundHeights = entry.getIntArray("groundHeights");
+            final long[] groundChunks = entry.getLongArray("groundChunks").orElseGet(() -> new long[0]);
+            final int[] groundHeights = entry.getIntArray("groundHeights").orElseGet(() -> new int[0]);
             if (groundChunks.length > 0 && groundHeights.length == groundChunks.length * 128)
             {
                 final Map<Long, short[]> ground = new HashMap<>();
@@ -1356,31 +1392,31 @@ public final class ColonyGrounds extends SavedData
                 }
                 grounds.groundMemory.put(id, ground);
             }
-            final ListTag lines = entry.getList("stockLines", Tag.TAG_COMPOUND);
+            final ListTag lines = entry.getListOrEmpty("stockLines");
             if (!lines.isEmpty())
             {
                 final Map<Long, Map<String, Integer>> saved = new HashMap<>();
                 for (int j = 0; j < lines.size(); j++)
                 {
-                    final ListTag items = lines.getCompound(j).getList("items", Tag.TAG_STRING);
+                    final ListTag items = lines.getCompoundOrEmpty(j).getListOrEmpty("items");
 
-                    final int[] stacks = lines.getCompound(j).getIntArray("stacks");
+                    final int[] stacks = lines.getCompoundOrEmpty(j).getIntArray("stacks").orElseGet(() -> new int[0]);
                     final Map<String, Integer> building = new HashMap<>();
                     for (int k = 0; k < items.size(); k++)
                     {
-                        building.put(items.getString(k), k < stacks.length ? stacks[k] : 0);
+                        building.put(items.getStringOr(k, ""), k < stacks.length ? stacks[k] : 0);
                     }
-                    saved.put(lines.getCompound(j).getLong("anchor"), building);
+                    saved.put(lines.getCompoundOrEmpty(j).getLongOr("anchor", 0L), building);
                 }
                 grounds.stockLines.put(id, saved);
             }
-            final ListTag yielding = entry.getList("structuresYield", Tag.TAG_STRING);
+            final ListTag yielding = entry.getListOrEmpty("structuresYield");
             if (!yielding.isEmpty())
             {
                 final Set<String> huts = new HashSet<>();
                 for (int j = 0; j < yielding.size(); j++)
                 {
-                    huts.add(yielding.getString(j));
+                    huts.add(yielding.getStringOr(j, ""));
                 }
                 grounds.structuresYield.put(id, huts);
             }

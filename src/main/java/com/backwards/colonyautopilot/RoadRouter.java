@@ -392,7 +392,7 @@ final class RoadRouter
         {
             return UNSEEN;
         }
-        final long chunk = ChunkPos.asLong(x >> 4, z >> 4);
+        final long chunk = ChunkPos.pack(x >> 4, z >> 4);
         Boolean ours = survey.claimed.get(chunk);
         if (ours == null)
         {
@@ -424,7 +424,7 @@ final class RoadRouter
         int top = VillagePaths.surfaceY(level, x, z);
         if (fresh != null)
         {
-            for (int y = top; y >= top - 8 && y > level.getMinBuildHeight(); y--)
+            for (int y = top; y >= top - 8 && y > level.getMinY(); y--)
             {
                 if (fresh.contains(BlockPos.asLong(x, y, z)))
                 {
@@ -433,7 +433,7 @@ final class RoadRouter
             }
         }
         BlockState crown = level.getBlockState(probe.set(x, top, z));
-        while ((crown.is(Blocks.DIRT_PATH) || crown.is(Blocks.GLOWSTONE)) && top > level.getMinBuildHeight() + 1
+        while ((crown.is(Blocks.DIRT_PATH) || crown.is(Blocks.GLOWSTONE)) && top > level.getMinY() + 1
                  && (fresh == null || !fresh.contains(BlockPos.asLong(x, top, z))))
         {
             final BlockState under = level.getBlockState(probe.set(x, top - 1, z));
@@ -470,7 +470,7 @@ final class RoadRouter
         for (final long packed : junctions.keySet())
         {
             final int jx = BlockPos.getX(packed), jz = BlockPos.getZ(packed);
-            final int[] bounds = cells.computeIfAbsent(ChunkPos.asLong(jx >> 4, jz >> 4), k -> new int[] {jx, jz, jx, jz});
+            final int[] bounds = cells.computeIfAbsent(ChunkPos.pack(jx >> 4, jz >> 4), k -> new int[] {jx, jz, jx, jz});
             bounds[0] = Math.min(bounds[0], jx);
             bounds[1] = Math.min(bounds[1], jz);
             bounds[2] = Math.max(bounds[2], jx);

@@ -19,6 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class ProtectedZones extends SavedData
 {
+    private static final net.minecraft.world.level.saveddata.SavedDataType<ProtectedZones> TYPE =
+      LegacySavedData.type("zones", "colonyautopilot_zones", ProtectedZones::new, ProtectedZones::load, ProtectedZones::save);
+
     private static final String NAME = "colonyautopilot_zones";
 
     private final Map<Integer, List<SiteSelector.Footprint>> byColony = new ConcurrentHashMap<>();
@@ -31,8 +34,7 @@ public final class ProtectedZones extends SavedData
 
     static ProtectedZones get(final ServerLevel level)
     {
-        final ProtectedZones zones = level.getDataStorage().computeIfAbsent(
-          new SavedData.Factory<>(ProtectedZones::new, ProtectedZones::load, null), NAME);
+        final ProtectedZones zones = level.getDataStorage().computeIfAbsent(TYPE);
         LOADED.put(level.dimension(), zones);
         return zones;
     }
@@ -163,7 +165,6 @@ public final class ProtectedZones extends SavedData
         return current.size();
     }
 
-    @Override
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         final ListTag colonies = new ListTag();
@@ -189,12 +190,12 @@ public final class ProtectedZones extends SavedData
     static ProtectedZones load(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         final ProtectedZones zones = new ProtectedZones();
-        final ListTag colonies = tag.getList("colonies", Tag.TAG_COMPOUND);
+        final ListTag colonies = tag.getListOrEmpty("colonies");
         for (int i = 0; i < colonies.size(); i++)
         {
-            final CompoundTag entry = colonies.getCompound(i);
-            final int id = entry.getInt("id");
-            final int[] flat = entry.getIntArray("boxes");
+            final CompoundTag entry = colonies.getCompoundOrEmpty(i);
+            final int id = entry.getIntOr("id", 0);
+            final int[] flat = entry.getIntArray("boxes").orElseGet(() -> new int[0]);
             final List<SiteSelector.Footprint> boxes = new ArrayList<>(flat.length / 4);
             for (int j = 0; j + 3 < flat.length; j += 4)
             {

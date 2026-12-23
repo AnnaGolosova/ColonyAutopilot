@@ -28,8 +28,12 @@ import java.util.Set;
 
 public class ChunkKeeper
 {
-    private static final TicketType<ChunkPos> VILLAGE_TICKET =
-      TicketType.create(ColonyAutopilot.MOD_ID + ":village", Comparator.comparingLong(ChunkPos::toLong));
+    public static final net.neoforged.neoforge.registries.DeferredRegister<TicketType> TICKET_TYPES =
+      net.neoforged.neoforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.TICKET_TYPE, ColonyAutopilot.MOD_ID);
+
+    // 26.1: ticket types live in a registry (TicketType is a record with a timeout and flags).
+    private static final net.neoforged.neoforge.registries.DeferredHolder<TicketType, TicketType> VILLAGE_TICKET =
+      TICKET_TYPES.register("village", () -> new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION));
 
     private static final int FRONTIER_LIFESPAN_TICKS = 13200;
 
@@ -37,8 +41,8 @@ public class ChunkKeeper
 
     static final int FRONTIER_MAX_CHUNKS = 16;
 
-    private static final TicketType<ChunkPos> FRONTIER_TICKET =
-      TicketType.create(ColonyAutopilot.MOD_ID + ":frontier", Comparator.comparingLong(ChunkPos::toLong), FRONTIER_LIFESPAN_TICKS);
+    private static final net.neoforged.neoforge.registries.DeferredHolder<TicketType, TicketType> FRONTIER_TICKET =
+      TICKET_TYPES.register("frontier", () -> new TicketType(FRONTIER_LIFESPAN_TICKS, TicketType.FLAG_LOADING));
 
     private static final int PERIOD_TICKS = 600;
 
@@ -145,9 +149,9 @@ public class ChunkKeeper
         {
             for (final long chunk : state.chunks())
             {
-                final ChunkPos pos = new ChunkPos(chunk);
+                final ChunkPos pos = ChunkPos.unpack(chunk);
 
-                state.level().getChunkSource().addRegionTicket(VILLAGE_TICKET, pos, 2, pos, true);
+                state.level().getChunkSource().addTicketWithRadius(VILLAGE_TICKET.get(), pos, 2);
             }
         }
 
@@ -233,15 +237,15 @@ public class ChunkKeeper
                     }
                     return;
                 }
-                wanted.add(ChunkPos.asLong(chunkX, chunkZ));
+                wanted.add(ChunkPos.pack(chunkX, chunkZ));
             }
         }
     }
 
     private static void release(final ServerLevel level, final long chunk)
     {
-        final ChunkPos pos = new ChunkPos(chunk);
-        level.getChunkSource().removeRegionTicket(VILLAGE_TICKET, pos, 2, pos, true);
+        final ChunkPos pos = ChunkPos.unpack(chunk);
+        level.getChunkSource().removeTicketWithRadius(VILLAGE_TICKET.get(), pos, 2);
     }
 
     static void requestFrontier(final ServerLevel level, final Set<Long> chunks)
@@ -257,8 +261,8 @@ public class ChunkKeeper
             {
                 break;
             }
-            final ChunkPos pos = new ChunkPos(chunk);
-            level.getChunkSource().addRegionTicket(FRONTIER_TICKET, pos, FRONTIER_DISTANCE, pos, false);
+            final ChunkPos pos = ChunkPos.unpack(chunk);
+            level.getChunkSource().addTicketWithRadius(FRONTIER_TICKET.get(), pos, FRONTIER_DISTANCE);
         }
     }
 }

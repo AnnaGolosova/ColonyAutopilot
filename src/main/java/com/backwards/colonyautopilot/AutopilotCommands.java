@@ -47,7 +47,7 @@ public class AutopilotCommands
 
     static boolean operator(final CommandSourceStack source)
     {
-        return source.hasPermission(2) || (source.getPlayer() != null && com.backwards.colonyautopilot.net.SettingsPayloads.mayAdminister(source.getPlayer()));
+        return source.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(net.minecraft.server.permissions.PermissionLevel.byId(2))) || (source.getPlayer() != null && com.backwards.colonyautopilot.net.SettingsPayloads.mayAdminister(source.getPlayer()));
     }
 
     public void setGlobal(final ServerPlayer player, final String key, final String text)
@@ -183,8 +183,8 @@ public class AutopilotCommands
                 final String command = "/colonyautopilot problems goto " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
                 return Component.literal(entry + " ").append(Component.literal("[go there]").withStyle(Style.EMPTY
                   .withColor(ChatFormatting.AQUA).withUnderlined(true)
-                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
-                  .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Teleport to " + pos.toShortString())))));
+                  .withClickEvent(new ClickEvent.RunCommand(command))
+                  .withHoverEvent(new HoverEvent.ShowText(Component.literal("Teleport to " + pos.toShortString())))));
             }
         }
         return Component.literal(entry);
@@ -206,7 +206,7 @@ public class AutopilotCommands
             source.sendFailure(Component.literal("Only players the colony there lets teleport in (Friend rank and up) can go to that spot."));
             return 0;
         }
-        player.teleportTo(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, player.getYRot(), player.getXRot());
+        player.teleportTo(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, java.util.Set.of(), player.getYRot(), player.getXRot(), true);
         source.sendSuccess(() -> Component.literal("Teleported to the stuck spot at " + pos.toShortString() + "."), false);
         return 1;
     }
@@ -593,7 +593,7 @@ public class AutopilotCommands
     {
         if (id != null)
         {
-            return "No colony #" + id + " in " + source.getLevel().dimension().location() + " and no single one elsewhere — colony ids count per dimension: run it from inside that colony's dimension.";
+            return "No colony #" + id + " in " + source.getLevel().dimension().identifier() + " and no single one elsewhere — colony ids count per dimension: run it from inside that colony's dimension.";
         }
         if (source.getEntity() == null)
         {
@@ -604,7 +604,7 @@ public class AutopilotCommands
 
     private static String idOf(final CommandSourceStack source, final IColony colony)
     {
-        return "#" + colony.getID() + (colony.getDimension().equals(source.getLevel().dimension()) ? "" : " in " + colony.getDimension().location());
+        return "#" + colony.getID() + (colony.getDimension().equals(source.getLevel().dimension()) ? "" : " in " + colony.getDimension().identifier());
     }
 
     private static int colonySet(final CommandSourceStack source, final Integer id, final String path, final String value)
@@ -1093,7 +1093,7 @@ public class AutopilotCommands
             source.sendFailure(Component.literal("Only a player can trade at the exchange."));
             return 0;
         }
-        final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(player.serverLevel(), player.blockPosition());
+        final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(player.level(), player.blockPosition());
         if (colony == null)
         {
             source.sendFailure(Component.literal("You are not standing in a colony's area — the exchange is the colony's."));
@@ -1116,7 +1116,7 @@ public class AutopilotCommands
             source.sendFailure(Component.literal("Run this as a player standing in your colony."));
             return 0;
         }
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = player.level();
         final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(level, player.blockPosition());
         if (colony == null)
         {
@@ -1146,7 +1146,7 @@ public class AutopilotCommands
             source.sendFailure(Component.literal("Run this as a player standing in your colony."));
             return 0;
         }
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = player.level();
         final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(level, player.blockPosition());
         if (colony == null)
         {

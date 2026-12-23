@@ -21,7 +21,7 @@ public abstract class GuardTargetMixin
         {
             return;
         }
-        if (target.getType().is(ColonyAutopilot.GUARDS_IGNORE))
+        if (target.is(ColonyAutopilot.GUARDS_IGNORE))
         {
             cir.setReturnValue(false);
         }

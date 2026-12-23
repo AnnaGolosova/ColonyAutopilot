@@ -179,7 +179,7 @@ public final class FishingPond
         {
             return false;
         }
-        fisher.setWater(home.get(level.random.nextInt(home.size())));
+        fisher.setWater(home.get(level.getRandom().nextInt(home.size())));
         return true;
     }
 
@@ -868,7 +868,7 @@ public final class FishingPond
         final int maxZ = corner.getZ() + POND_SIZE - 1;
 
         final BlockPos center = new BlockPos(corner.getX() + POND_SIZE / 2, waterY, corner.getZ() + POND_SIZE / 2);
-        final boolean freezing = level.getBiome(center).value().coldEnoughToSnow(center);
+        final boolean freezing = level.getBiome(center).value().coldEnoughToSnow(center, level.getSeaLevel());
 
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = corner.getX() - 1; x <= maxX + 1; x++)
@@ -901,7 +901,7 @@ public final class FishingPond
                 {
                     WorldUtil.setBlockState(level,pos.set(x, waterY - 2, z), Blocks.GLOWSTONE.defaultBlockState());
                 }
-                else if (!level.getBlockState(pos.set(x, waterY - 2, z)).isSolidRender(level, pos))
+                else if (!level.getBlockState(pos.set(x, waterY - 2, z)).isSolidRender())
                 {
                     WorldUtil.setBlockState(level,pos, Blocks.DIRT.defaultBlockState());
                 }

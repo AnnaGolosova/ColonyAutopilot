@@ -23,22 +23,16 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterial;
-import net.minecraft.world.item.ArmorMaterials;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
-import net.minecraft.world.item.Tier;
-import net.minecraft.world.item.TieredItem;
-import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.bus.api.EventPriority;
@@ -113,16 +107,15 @@ public final class Treasury
     {
         final Item item = stack.getItem();
         final boolean gear;
-        if (item instanceof TieredItem tiered)
+        final String material = Quartermaster.vanillaMaterial(item);
+        if (stack.has(net.minecraft.core.component.DataComponents.TOOL) || stack.is(net.minecraft.tags.ItemTags.SWORDS))
         {
-            final Tier tier = tiered.getTier();
-            gear = tier != Tiers.WOOD && tier != Tiers.STONE && tier != Tiers.GOLD;
+            // 26.1: no Tier objects; vanilla materials come from the item id (see Quartermaster.vanillaMaterial)
+            gear = !material.equals("wooden") && !material.equals("stone") && !material.equals("golden");
         }
-        else if (item instanceof ArmorItem armour)
+        else if (com.minecolonies.api.util.ArmorUtil.isArmor(item))
         {
-
-            final ArmorMaterial material = armour.getMaterial().value();
-            gear = material != ArmorMaterials.LEATHER.value() && material != ArmorMaterials.CHAIN.value() && material != ArmorMaterials.GOLD.value();
+            gear = !material.equals("leather") && !material.equals("chainmail") && !material.equals("golden");
         }
         else
         {
@@ -168,7 +161,7 @@ public final class Treasury
         return !contents(stack).isEmpty();
     }
 
-    private static final TagKey<Item> NEVER_CONJURED = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "never_conjured"));
+    private static final TagKey<Item> NEVER_CONJURED = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(ColonyAutopilot.MOD_ID, "never_conjured"));
 
     static boolean neverConjured(final ItemStack stack)
     {
@@ -182,12 +175,12 @@ public final class Treasury
         final ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container != null)
         {
-            container.nonEmptyItems().forEach(held::add);
+            container.nonEmptyItemCopyStream().forEach(held::add);
         }
         final BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
         if (bundle != null)
         {
-            bundle.items().forEach(held::add);
+            bundle.itemCopyStream().forEach(held::add);
         }
         return held;
     }
@@ -261,7 +254,7 @@ public final class Treasury
             return;
         }
         final ColonyGrounds grounds = ColonyGrounds.get(level);
-        final long[] ledger = rolled(grounds.ledger(colonyId), grounds.ledgerDay(level.getDayTime() / 24000L));
+        final long[] ledger = rolled(grounds.ledger(colonyId), grounds.ledgerDay(level.getDefaultClockTime() / 24000L));
         ledger[1 + line.ordinal()] += credits;
         grounds.setLedger(colonyId, ledger);
     }
@@ -298,7 +291,7 @@ public final class Treasury
             return rolled(null, 0L);
         }
         final ColonyGrounds grounds = ColonyGrounds.get(level);
-        return rolled(grounds.ledger(colony.getID()), grounds.ledgerDay(level.getDayTime() / 24000L)).clone();
+        return rolled(grounds.ledger(colony.getID()), grounds.ledgerDay(level.getDefaultClockTime() / 24000L)).clone();
     }
 
     static void reserve(final IColony colony, final ServerLevel level, final long credits, final long stocked, final Item good, final String id,
@@ -481,7 +474,7 @@ public final class Treasury
         }
         if (ColonyGrounds.get(level).reserve(colony.getID()) instanceof ColonyGrounds.Reserve reserve)
         {
-            final Item good = reserve.good().isEmpty() ? null : BuiltInRegistries.ITEM.getOptional(ResourceLocation.tryParse(reserve.good())).orElse(null);
+            final Item good = reserve.good().isEmpty() ? null : BuiltInRegistries.ITEM.getOptional(Identifier.tryParse(reserve.good())).orElse(null);
             return new Goal("research '" + reserve.name() + "'", reserve.credits(), reserve.stocked(), good, "the warehouse or the University's racks");
         }
         final ColonyId key = ColonyAutopilot.colonyKey(colony);
@@ -770,7 +763,7 @@ public final class Treasury
         final int bucks = held.getCount();
         held.shrink(bucks);
         deposit(colony, level, bucks, Line.DEPOSITS);
-        event.getEntity().displayClientMessage(Component.literal(bucks + " ColonyBucks paid into the treasury of " + colony.getName()), true);
+        event.getEntity().sendOverlayMessage(Component.literal(bucks + " ColonyBucks paid into the treasury of " + colony.getName()));
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
     }

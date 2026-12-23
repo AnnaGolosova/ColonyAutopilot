@@ -7,7 +7,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -26,7 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
@@ -58,10 +58,10 @@ public class ColonyBucksLoot
     private static final boolean KTURRETS = ModList.get().isLoaded("k_turrets");
 
     private static final ResourceKey<DamageType> MINECOLONIES_DESPAWN =
-      ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("minecolonies", "despawn"));
+      ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("minecolonies", "despawn"));
 
     private static final ResourceKey<DamageType> MINECOLONIES_CONSOLE =
-      ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("minecolonies", "console"));
+      ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("minecolonies", "console"));
 
     private static final long BLOW_TICKS = 100;
 
@@ -73,7 +73,7 @@ public class ColonyBucksLoot
     public void onLivingDamage(final LivingDamageEvent.Post event)
     {
         final LivingEntity victim = event.getEntity();
-        if (event.getNewDamage() <= 0 || victim.level().isClientSide())
+        if (event.getInflictedDamage() <= 0 || victim.level().isClientSide())
         {
             return;
         }
@@ -104,7 +104,7 @@ public class ColonyBucksLoot
     {
         final LivingEntity victim = event.getEntity();
 
-        if (!AutopilotConfig.SPEC.isLoaded() || !victim.level().getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT) || !dropsBucks(victim))
+        if (!AutopilotConfig.SPEC.isLoaded() || !((net.minecraft.server.level.ServerLevel) victim.level()).getGameRules().get(GameRules.MOB_DROPS) || !dropsBucks(victim))
         {
             return;
         }
@@ -116,7 +116,7 @@ public class ColonyBucksLoot
 
         final int looting = event.getSource().getEntity() instanceof LivingEntity attacker
                               ? EnchantmentHelper.getEnchantmentLevel(victim.level().registryAccess()
-                                  .registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.LOOTING), attacker)
+                                  .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOOTING), attacker)
                               : 0;
         final double chance = AutopilotConfig.ECONOMY_DROP_CHANCE.get() + looting * AutopilotConfig.ECONOMY_LOOTING_BONUS.get();
         if (victim.getRandom().nextDouble() >= chance)
@@ -172,7 +172,7 @@ public class ColonyBucksLoot
     private static boolean dropsBucks(final LivingEntity victim)
     {
         final String id = BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()).toString();
-        if (victim.getType().is(Tags.EntityTypes.BOSSES) || victim.getMaxHealth() >= AutopilotConfig.ECONOMY_BOSS_HEALTH.get()
+        if (victim.is(Tags.EntityTypes.BOSSES) || victim.getMaxHealth() >= AutopilotConfig.ECONOMY_BOSS_HEALTH.get()
               || AutopilotConfig.ECONOMY_DROP_EXCLUDE.get().contains(id))
         {
             return false;
@@ -194,15 +194,15 @@ public class ColonyBucksLoot
     {
         static final MapCodec<ChestBucks> CODEC = RecordCodecBuilder.mapCodec(instance -> codecStart(instance).apply(instance, ChestBucks::new));
 
-        public ChestBucks(final LootItemCondition[] conditions)
+        public ChestBucks(final LootItemCondition[] conditions, final int priority)
         {
-            super(conditions);
+            super(conditions, priority);
         }
 
         @Override
         protected ObjectArrayList<ItemStack> doApply(final ObjectArrayList<ItemStack> generatedLoot, final LootContext context)
         {
-            final Entity roller = context.getParamOrNull(LootContextParams.THIS_ENTITY);
+            final Entity roller = context.getOptionalParameter(LootContextParams.THIS_ENTITY);
             if (roller != null && !(roller instanceof Player))
             {
                 return generatedLoot;

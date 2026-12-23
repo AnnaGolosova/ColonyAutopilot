@@ -5,7 +5,7 @@ import com.ldtteam.structurize.items.ModItems;
 import com.minecolonies.api.blocks.ModBlocks;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.ServerScoreboard;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +32,7 @@ final class SpawnKit
         {
             return;
         }
-        final ServerScoreboard scoreboard = player.server.getScoreboard();
+        final ServerScoreboard scoreboard = player.level().getServer().getScoreboard();
         Objective marker = scoreboard.getObjective(MARKER);
         if (marker == null)
         {
@@ -76,12 +76,12 @@ final class SpawnKit
 
         if (ModList.get().isLoaded("akashictome"))
         {
-            BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("akashictome:tome"))
+            BuiltInRegistries.ITEM.getOptional(Identifier.parse("akashictome:tome"))
               .ifPresent(tome -> give(player, new ItemStack(tome)));
         }
         for (final String id : AutopilotConfig.SPAWN_TOME_BOOKS.get())
         {
-            final ResourceLocation bookId = ResourceLocation.tryParse(id);
+            final Identifier bookId = Identifier.tryParse(id);
             if (bookId != null)
             {
                 BuiltInRegistries.ITEM.getOptional(bookId).ifPresent(book -> give(player, new ItemStack(book)));
@@ -92,7 +92,7 @@ final class SpawnKit
         {
             for (final String id : AutopilotConfig.SPAWN_PATCHOULI_BOOKS.get())
             {
-                final ResourceLocation bookId = ResourceLocation.tryParse(id);
+                final Identifier bookId = Identifier.tryParse(id);
 
                 if (bookId != null && ModList.get().isLoaded(bookId.getNamespace()))
                 {
@@ -110,17 +110,17 @@ final class SpawnKit
     }
 
     @SuppressWarnings("unchecked")
-    private static ItemStack patchouliBook(final ResourceLocation bookId)
+    private static ItemStack patchouliBook(final Identifier bookId)
     {
-        final var item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("patchouli:guide_book")).orElse(null);
+        final var item = BuiltInRegistries.ITEM.getOptional(Identifier.parse("patchouli:guide_book")).orElse(null);
         final net.minecraft.core.component.DataComponentType<?> component =
-          BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(ResourceLocation.parse("patchouli:book")).orElse(null);
+          BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(Identifier.parse("patchouli:book")).orElse(null);
         if (item == null || component == null)
         {
             return ItemStack.EMPTY;
         }
         final ItemStack stack = new ItemStack(item);
-        stack.set((net.minecraft.core.component.DataComponentType<ResourceLocation>) component, bookId);
+        stack.set((net.minecraft.core.component.DataComponentType<Identifier>) component, bookId);
         return stack;
     }
 

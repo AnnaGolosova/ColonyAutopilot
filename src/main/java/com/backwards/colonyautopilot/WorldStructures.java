@@ -15,7 +15,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.visitors.CollectFields;
 import net.minecraft.nbt.visitors.FieldSelector;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -146,7 +146,7 @@ final class WorldStructures
     private static Survey read(final ServerLevel level, final IColony colony, final Survey before)
     {
         final long began = System.nanoTime();
-        final Registry<Structure> registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        final Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
         final int answers = settle(registry);
         final BlockPos center = colony.getCenter();
 
@@ -280,9 +280,9 @@ final class WorldStructures
     private static CompletableFuture<Pieces> ask(final ServerLevel level, final long chunk, final String id)
     {
         final CollectFields kept = new CollectFields(new FieldSelector("structures", CompoundTag.TYPE, "starts"));
-        return level.getChunkSource().chunkMap.chunkScanner().scanChunk(new ChunkPos(chunk), kept)
+        return level.getChunkSource().chunkMap.chunkScanner().scanChunk(ChunkPos.unpack(chunk), kept)
                  .thenApply(read -> kept.getResult() instanceof CompoundTag data
-                                      ? savedPieces(data.getCompound("structures").getCompound("starts").getCompound(id)) : UNSAVED)
+                                      ? savedPieces(data.getCompoundOrEmpty("structures").getCompoundOrEmpty("starts").getCompoundOrEmpty(id)) : UNSAVED)
                  .exceptionally(failed -> null);
     }
 
@@ -304,7 +304,7 @@ final class WorldStructures
                 PIECES.put(late.getKey(), pieces);
                 answers++;
                 ColonyAutopilot.LOGGER.info("world structures: the pieces of {} in the saved chunk {} were read after all — it is built around from now on",
-                  registry.getKey(late.getKey().structure()), new ChunkPos(late.getKey().chunk()));
+                  registry.getKey(late.getKey().structure()), ChunkPos.unpack(late.getKey().chunk()));
             }
         }
         for (final Iterator<Map.Entry<Start, Read>> each = READS.entrySet().iterator(); each.hasNext(); )
@@ -325,14 +325,14 @@ final class WorldStructures
             {
                 continue;
             }
-            final ChunkPos home = new ChunkPos(read.getKey().chunk());
+            final ChunkPos home = ChunkPos.unpack(read.getKey().chunk());
             final String what = registry.getKey(read.getKey().structure()) + " in the saved chunk " + home;
             if (pieces == UNSAVED)
             {
 
                 ColonyAutopilot.LOGGER.warn("world structures: the chunk {} that {} starts in was never saved (the game stopped before it was written, or its region file was replaced) — the structure is NOT built around, in this session or a later one, until that chunk is loaded: go there, or run /execute in {} run forceload add {} {} and, once a 'building around' line names it, /execute in {} run forceload remove {} {}",
-                  home, registry.getKey(read.getKey().structure()), read.getKey().dimension().location(), home.getMinBlockX(), home.getMinBlockZ(),
-                  read.getKey().dimension().location(), home.getMinBlockX(), home.getMinBlockZ());
+                  home, registry.getKey(read.getKey().structure()), read.getKey().dimension().identifier(), home.getMinBlockX(), home.getMinBlockZ(),
+                  read.getKey().dimension().identifier(), home.getMinBlockX(), home.getMinBlockZ());
             }
             else if (pieces != null)
             {
@@ -368,10 +368,10 @@ final class WorldStructures
     private static Pieces savedPieces(final CompoundTag start)
     {
         final List<BoundingBox> boxes = new ArrayList<>();
-        final ListTag children = start.getList("Children", Tag.TAG_COMPOUND);
+        final ListTag children = start.getListOrEmpty("Children");
         for (int i = 0; i < children.size(); i++)
         {
-            final int[] box = children.getCompound(i).getIntArray("BB");
+            final int[] box = children.getCompoundOrEmpty(i).getIntArray("BB").orElseGet(() -> new int[0]);
             if (box.length == 6)
             {
                 boxes.add(new BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]));
@@ -438,7 +438,7 @@ final class WorldStructures
                 }
 
                 int y = bottom - 1;
-                while (y >= bottom - SiteSelector.SKY_PROBE_DEPTH && y >= level.getMinBuildHeight() && level.getBlockState(probe.set(xz[0], y, xz[1])).isAir())
+                while (y >= bottom - SiteSelector.SKY_PROBE_DEPTH && y >= level.getMinY() && level.getBlockState(probe.set(xz[0], y, xz[1])).isAir())
                 {
                     y--;
                 }
@@ -455,12 +455,12 @@ final class WorldStructures
 
     private static boolean passedOver(final Registry<Structure> registry, final Structure structure)
     {
-        final ResourceLocation id = registry.getKey(structure);
+        final Identifier id = registry.getKey(structure);
         for (final String entry : AutopilotConfig.STRUCTURES_IGNORED.get())
         {
             if (entry.startsWith("#"))
             {
-                final ResourceLocation tag = ResourceLocation.tryParse(entry.substring(1));
+                final Identifier tag = Identifier.tryParse(entry.substring(1));
                 if (tag != null && registry.wrapAsHolder(structure).is(TagKey.create(Registries.STRUCTURE, tag)))
                 {
                     return true;

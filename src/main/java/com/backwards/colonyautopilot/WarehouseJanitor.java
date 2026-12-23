@@ -32,8 +32,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ArmorItem;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
@@ -41,7 +40,6 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -350,7 +348,7 @@ public class WarehouseJanitor
     private static boolean mobDropGear(final ItemStack stack)
     {
         return stack.isDamaged()
-                 && (stack.getItem() instanceof ArmorItem || stack.getItem() instanceof SwordItem
+                 && (com.minecolonies.api.util.ArmorUtil.isArmor(stack.getItem()) || stack.is(net.minecraft.tags.ItemTags.SWORDS)
                        || stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem
                        || stack.getItem() instanceof TridentItem);
     }
@@ -362,7 +360,7 @@ public class WarehouseJanitor
             final Set<Item> found = new HashSet<>();
             for (final String id : MODDED_JUNK_IDS)
             {
-                BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(id)).ifPresent(found::add);
+                BuiltInRegistries.ITEM.getOptional(Identifier.parse(id)).ifPresent(found::add);
             }
             moddedJunk = found;
         }

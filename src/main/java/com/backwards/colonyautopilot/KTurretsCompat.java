@@ -4,7 +4,7 @@ package com.backwards.colonyautopilot;
 import dev.buildtool.kturrets.Turret;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
@@ -18,7 +18,7 @@ import java.util.List;
 final class KTurretsCompat
 {
     private static final TagKey<EntityType<?>> FUNGUS_ENTITIES =
-      TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(SporeCompat.MOD_ID, "fungus_entities"));
+      TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(SporeCompat.MOD_ID, "fungus_entities"));
 
     @SubscribeEvent
     public void onTurretJoin(final EntityJoinLevelEvent event)

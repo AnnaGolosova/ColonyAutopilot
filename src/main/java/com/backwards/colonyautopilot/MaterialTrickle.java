@@ -352,7 +352,7 @@ public class MaterialTrickle
                         continue;
                     }
 
-                    final ItemStack remainder = InventoryUtils.addItemStackToItemHandlerWithResult(racks, stack);
+                    final ItemStack remainder = InventoryUtils.insert(racks, stack);
                     final int inserted = toInsert - remainder.getCount();
                     owed += Treasury.cost(stack.copyWithCount(inserted));
                     budget -= inserted;

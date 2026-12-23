@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Tuple;
 import net.minecraft.server.level.ServerLevel;
@@ -272,7 +272,7 @@ final class GroundsWarden
                 {
                     for (int cz = (corners.getA().getZ() >> 4) - 1; cz <= (corners.getB().getZ() >> 4) + 1; cz++)
                     {
-                        chunks.add(ChunkPos.asLong(cx, cz));
+                        chunks.add(ChunkPos.pack(cx, cz));
                     }
                 }
             }
@@ -326,8 +326,8 @@ final class GroundsWarden
             {
                 continue;
             }
-            final ChunkPos chunk = new ChunkPos(chunkLong);
-            if (!WorldUtil.isChunkLoaded(level, chunk.x, chunk.z))
+            final ChunkPos chunk = ChunkPos.unpack(chunkLong);
+            if (!WorldUtil.isChunkLoaded(level, chunk.x(), chunk.z()))
             {
                 continue;
             }
@@ -406,7 +406,7 @@ final class GroundsWarden
             }
         }
         final ColonyGrounds grounds = ColonyGrounds.get(level);
-        final short[] remembered = grounds.groundMemory(colony.getID(), chunk.toLong());
+        final short[] remembered = grounds.groundMemory(colony.getID(), chunk.pack());
         final FillGrade grade = new FillGrade(level, cure, near, remembered);
         int scrubbed = 0;
         for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX() && scrubbed < budget; x++)
@@ -420,7 +420,7 @@ final class GroundsWarden
                 }
                 final int surface = SiteSelector.groundHeight(level, x, z);
                 final boolean sheltered = floor != Integer.MAX_VALUE;
-                final int lowY = deep ? Math.max(level.getMinBuildHeight(), surface - CREEP_CLEAR_DEPTH) : surface - 1;
+                final int lowY = deep ? Math.max(level.getMinY(), surface - CREEP_CLEAR_DEPTH) : surface - 1;
                 final int highY = surface + CREEP_CLEAR_HEIGHT;
                 final int column = (z & 15) << 4 | (x & 15);
 
@@ -481,7 +481,7 @@ final class GroundsWarden
                 if (deep && !sheltered && y > highY)
                 {
                     final int clean = cleanGround(level, x, z, pos);
-                    if (clean != ColonyGrounds.NO_GROUND && grounds.rememberGround(colony.getID(), chunk.toLong(), column, clean))
+                    if (clean != ColonyGrounds.NO_GROUND && grounds.rememberGround(colony.getID(), chunk.pack(), column, clean))
                     {
                         relaid.remembered++;
                     }
@@ -594,7 +594,7 @@ final class GroundsWarden
     private static int cleanGround(final ServerLevel level, final int x, final int z, final BlockPos.MutableBlockPos probe)
     {
         int y = VillagePaths.surfaceY(level, x, z) + 1;
-        while (y > level.getMinBuildHeight() + 1 && level.getBlockState(probe.set(x, y - 1, z)).getFluidState().is(FluidTags.WATER))
+        while (y > level.getMinY() + 1 && level.getBlockState(probe.set(x, y - 1, z)).getFluidState().is(FluidTags.WATER))
         {
             y = SiteSelector.groundHeightBelow(level, x, z, y - 1);
         }
@@ -724,7 +724,7 @@ final class GroundsWarden
             }
             int y = SiteSelector.groundHeight(level, x, z);
             boolean infected = false;
-            while (y > level.getMinBuildHeight() + 1)
+            while (y > level.getMinY() + 1)
             {
                 final BlockState below = level.getBlockState(probe.set(x, y - 1, z));
                 if (!below.getFluidState().isEmpty() || !SporeCompat.isInfection(below.getBlock()) || cure.containsKey(below.getBlock()))
@@ -770,8 +770,8 @@ final class GroundsWarden
         int capped = 0;
         for (int slice = 0; slice < LAVA_CHUNKS_PER_PATROL && slice < order.length; slice++)
         {
-            final ChunkPos chunk = new ChunkPos(order[(cursor + slice) % order.length]);
-            if (!WorldUtil.isChunkLoaded(level, chunk.x, chunk.z))
+            final ChunkPos chunk = ChunkPos.unpack(order[(cursor + slice) % order.length]);
+            if (!WorldUtil.isChunkLoaded(level, chunk.x(), chunk.z()))
             {
                 continue;
             }
@@ -807,7 +807,7 @@ final class GroundsWarden
                             if (y > villageTop + 12)
                             {
                                 int bed = y;
-                                while (bed > level.getMinBuildHeight() && level.getBlockState(pos.set(x, bed - 1, z)).getFluidState().is(FluidTags.LAVA))
+                                while (bed > level.getMinY() && level.getBlockState(pos.set(x, bed - 1, z)).getFluidState().is(FluidTags.LAVA))
                                 {
                                     bed--;
                                 }
@@ -862,8 +862,8 @@ final class GroundsWarden
         int swept = 0;
         for (; swept < BUSH_CHUNKS_PER_PATROL && swept < order.length && TickBudget.has(); swept++)
         {
-            final ChunkPos chunk = new ChunkPos(order[(cursor + swept) % order.length]);
-            if (!WorldUtil.isChunkLoaded(level, chunk.x, chunk.z))
+            final ChunkPos chunk = ChunkPos.unpack(order[(cursor + swept) % order.length]);
+            if (!WorldUtil.isChunkLoaded(level, chunk.x(), chunk.z()))
             {
                 continue;
             }
@@ -915,7 +915,7 @@ final class GroundsWarden
         try
         {
             final Set<Block> bushes = hazardBushes();
-            final ResourceLocation cause = event.getSource().typeHolder().unwrapKey().map(ResourceKey::location).orElse(null);
+            final Identifier cause = event.getSource().typeHolder().unwrapKey().map(ResourceKey::identifier).orElse(null);
             boolean byBush = false;
             for (final Block bush : bushes)
             {
@@ -969,7 +969,7 @@ final class GroundsWarden
         final Set<Block> bushes = new HashSet<>();
         for (final String id : AutopilotConfig.HAZARD_BUSHES.get())
         {
-            final ResourceLocation key = ResourceLocation.tryParse(id);
+            final Identifier key = Identifier.tryParse(id);
             if (key != null)
             {
                 BuiltInRegistries.BLOCK.getOptional(key).ifPresent(bushes::add);
@@ -1012,13 +1012,13 @@ final class GroundsWarden
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (final long chunk : claimed)
         {
-            final ChunkPos pos = new ChunkPos(chunk);
+            final ChunkPos pos = ChunkPos.unpack(chunk);
             minX = Math.min(minX, pos.getMinBlockX());
             minZ = Math.min(minZ, pos.getMinBlockZ());
             maxX = Math.max(maxX, pos.getMaxBlockX());
             maxZ = Math.max(maxZ, pos.getMaxBlockZ());
         }
-        final AABB box = new AABB(minX, level.getMinBuildHeight(), minZ, maxX + 1, level.getMaxBuildHeight(), maxZ + 1);
+        final AABB box = new AABB(minX, level.getMinY(), minZ, maxX + 1, level.getMaxY(), maxZ + 1);
         final ColonyId key = ColonyAutopilot.colonyKey(colony);
         int cleared = 0;
         for (final Entity spreader : level.getEntitiesOfClass(Entity.class, box, SporeCompat::isSporeSpreader))
@@ -1084,8 +1084,8 @@ final class GroundsWarden
                 hot.remove(chunkLong);
                 continue;
             }
-            final ChunkPos chunk = new ChunkPos(chunkLong);
-            if (!WorldUtil.isChunkLoaded(level, chunk.x, chunk.z))
+            final ChunkPos chunk = ChunkPos.unpack(chunkLong);
+            if (!WorldUtil.isChunkLoaded(level, chunk.x(), chunk.z()))
             {
                 continue;
             }
@@ -1122,18 +1122,18 @@ final class GroundsWarden
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (final long chunkLong : hot.keySet())
         {
-            final ChunkPos chunk = new ChunkPos(chunkLong);
+            final ChunkPos chunk = ChunkPos.unpack(chunkLong);
             minX = Math.min(minX, chunk.getMinBlockX());
             minZ = Math.min(minZ, chunk.getMinBlockZ());
             maxX = Math.max(maxX, chunk.getMaxBlockX());
             maxZ = Math.max(maxZ, chunk.getMaxBlockZ());
         }
-        final AABB box = new AABB(minX, level.getMinBuildHeight(), minZ, maxX + 1, level.getMaxBuildHeight(), maxZ + 1);
+        final AABB box = new AABB(minX, level.getMinY(), minZ, maxX + 1, level.getMaxY(), maxZ + 1);
         int cleared = 0;
         for (final Entity spreader : level.getEntitiesOfClass(Entity.class, box, SporeCompat::isSporeSpreader))
         {
             final BlockPos at = spreader.blockPosition();
-            if (!hot.containsKey(ChunkPos.asLong(at.getX() >> 4, at.getZ() >> 4)))
+            if (!hot.containsKey(ChunkPos.pack(at.getX() >> 4, at.getZ() >> 4)))
             {
                 continue;
             }
@@ -1172,7 +1172,7 @@ final class GroundsWarden
         final Set<Long> edges = new HashSet<>();
         for (final long chunkLong : claimed)
         {
-            final ChunkPos chunk = new ChunkPos(chunkLong);
+            final ChunkPos chunk = ChunkPos.unpack(chunkLong);
             if (!isClaimEdge(claimed, chunk))
             {
                 continue;
@@ -1200,7 +1200,7 @@ final class GroundsWarden
         int cut = 0;
         for (final long chunkLong : pressured)
         {
-            cut += cullHalo(level, claimed, new ChunkPos(chunkLong));
+            cut += cullHalo(level, claimed, ChunkPos.unpack(chunkLong));
         }
         if (cut > 0)
         {
@@ -1212,21 +1212,21 @@ final class GroundsWarden
 
     private static boolean isClaimEdge(final Set<Long> claimed, final ChunkPos chunk)
     {
-        return !claimed.contains(ChunkPos.asLong(chunk.x - 1, chunk.z))
-                 || !claimed.contains(ChunkPos.asLong(chunk.x + 1, chunk.z))
-                 || !claimed.contains(ChunkPos.asLong(chunk.x, chunk.z - 1))
-                 || !claimed.contains(ChunkPos.asLong(chunk.x, chunk.z + 1));
+        return !claimed.contains(ChunkPos.pack(chunk.x() - 1, chunk.z()))
+                 || !claimed.contains(ChunkPos.pack(chunk.x() + 1, chunk.z()))
+                 || !claimed.contains(ChunkPos.pack(chunk.x(), chunk.z() - 1))
+                 || !claimed.contains(ChunkPos.pack(chunk.x(), chunk.z() + 1));
     }
 
     private int cullHalo(final ServerLevel level, final Set<Long> claimed, final ChunkPos edge)
     {
-        final int westPad = claimed.contains(ChunkPos.asLong(edge.x - 1, edge.z)) ? 0 : SIEGE_HALO_BLOCKS;
-        final int eastPad = claimed.contains(ChunkPos.asLong(edge.x + 1, edge.z)) ? 0 : SIEGE_HALO_BLOCKS;
-        final int northPad = claimed.contains(ChunkPos.asLong(edge.x, edge.z - 1)) ? 0 : SIEGE_HALO_BLOCKS;
-        final int southPad = claimed.contains(ChunkPos.asLong(edge.x, edge.z + 1)) ? 0 : SIEGE_HALO_BLOCKS;
+        final int westPad = claimed.contains(ChunkPos.pack(edge.x() - 1, edge.z())) ? 0 : SIEGE_HALO_BLOCKS;
+        final int eastPad = claimed.contains(ChunkPos.pack(edge.x() + 1, edge.z())) ? 0 : SIEGE_HALO_BLOCKS;
+        final int northPad = claimed.contains(ChunkPos.pack(edge.x(), edge.z() - 1)) ? 0 : SIEGE_HALO_BLOCKS;
+        final int southPad = claimed.contains(ChunkPos.pack(edge.x(), edge.z() + 1)) ? 0 : SIEGE_HALO_BLOCKS;
         final AABB halo = new AABB(
-          edge.getMinBlockX() - westPad, level.getMinBuildHeight(), edge.getMinBlockZ() - northPad,
-          edge.getMaxBlockX() + 1 + eastPad, level.getMaxBuildHeight(), edge.getMaxBlockZ() + 1 + southPad);
+          edge.getMinBlockX() - westPad, level.getMinY(), edge.getMinBlockZ() - northPad,
+          edge.getMaxBlockX() + 1 + eastPad, level.getMaxY(), edge.getMaxBlockZ() + 1 + southPad);
         int cut = 0;
         for (final Entity spreader : level.getEntitiesOfClass(Entity.class, halo, SporeCompat::isSporeSpreader))
         {
@@ -1254,8 +1254,8 @@ final class GroundsWarden
         {
             for (int dz = -1; dz <= 1; dz++)
             {
-                hot.put(ChunkPos.asLong(chunkX + dx, chunkZ + dz), now + HOT_TTL_TICKS);
-                zone.add(ChunkPos.asLong(chunkX + dx, chunkZ + dz));
+                hot.put(ChunkPos.pack(chunkX + dx, chunkZ + dz), now + HOT_TTL_TICKS);
+                zone.add(ChunkPos.pack(chunkX + dx, chunkZ + dz));
             }
         }
     }
