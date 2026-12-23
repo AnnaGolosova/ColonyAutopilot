@@ -58,6 +58,11 @@ neoForge {
             client()
 
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // Meadowmark test runs: -Pquickplay=host:port joins a server as Tester
+            programArguments.addAll '--username', 'Tester'
+            // the dependencies still carry @OnlyIn; its warning screen would stop quick play
+            systemProperty 'neoforge.warnings.onlyin.hide', 'true'
+            if (project.hasProperty('quickplay')) { programArguments.addAll '--quickPlayMultiplayer', project.property('quickplay').toString() }
 
             def localArgs = file('local-client.jvmargs')
             if (localArgs.exists()) {
